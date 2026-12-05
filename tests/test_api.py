@@ -23,6 +23,8 @@ MEMORY_ID = "00000000-0000-0000-0000-000000000001"
 INJECTION_ID = "00000000-0000-0000-0000-000000000002"
 
 SPINE_ROUTES = {
+    ("GET", "/v1/agent-prompts"),
+    ("PUT", "/v1/agent-prompts/{prompt_id}"),
     ("POST", "/v1/conversation-extractions"),
     ("GET", "/v1/conversation-extractions/idle-cutoff"),
     ("GET", "/v1/conversation-extractions/configuration"),
@@ -119,7 +121,7 @@ async def test_health_endpoints_and_auth_are_live(app: FastAPI) -> None:
         "ok": True,
         "version": __version__,
         "api_contract_version": API_CONTRACT_VERSION,
-        "schema_version": "0035",
+        "schema_version": "0036",
     }
     assert healthy_healthz.json()["api_contract_version"] == API_CONTRACT_VERSION
     assert re.fullmatch(r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", API_CONTRACT_VERSION)

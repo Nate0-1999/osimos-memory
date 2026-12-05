@@ -11,13 +11,12 @@ from uuid import uuid4, uuid5
 from pydantic import ValidationError
 from sqlalchemy import select, text
 
+from spine.agent_prompts import edited_prompt_hint, memory_prompt_run, memory_wording
 from spine.curation.provider import MemoryModelError, NoModelEndpoint, _strip_fence
 from spine.db.models import TranscriptRecord
 from spine.extraction.contracts import ConversationExtraction, ConversationResult, SegmentMessage
 from spine.extraction.facts import (
     COMPACTION_SUMMARY_PROMPT,
-    EXTRACTION_INSTRUCTION,
-    VERDICT_INSTRUCTION,
     ExtractionDraft,
     ExtractionVerdictDraft,
     RepairFailed,
@@ -190,7 +189,11 @@ class ConversationExtractor:
             else:
                 prepared = claim.prepared
                 if prepared is None:
-                    prepared = await self.prepare(body)
+                    async with (
+                        self.sessions() as session,
+                        memory_prompt_run(session, body.principal_id),
+                    ):
+                        prepared = await self.prepare(body)
                     await self.save(key, "prepared", prepared)
                 result = await self.deliver(body, prepared)
             await self.save(key, "result", result.model_dump(mode="json"))
@@ -287,11 +290,17 @@ class ConversationExtractor:
                     if attempt:
                         raise RepairFailed(
                             "Extractor returned invalid structured facts."
+                            + edited_prompt_hint(
+                                "extract.facts", "extract.repair", "extract.verdict"
+                            )
                         ) from error
                     messages.extend(
                         [
                             {"role": "assistant", "content": content},
-                            {"role": "user", "content": "Correct the JSON response. " + str(error)},
+                            {
+                                "role": "user",
+                                "content": memory_wording("extract.json") + str(error),
+                            },
                         ]
                     )
 
@@ -305,8 +314,15 @@ class ConversationExtractor:
             if body.reason == "compaction":
                 async with self.sessions() as session:
                     learned = (await compaction_snapshot(session, body.principal_id))["active"]
-                policy = dict(learned or policy)
-                if body.instructions and body.instructions != COMPACTION_SUMMARY_PROMPT:
+                if learned and not (
+                    learned["id"] == "baseline" or learned["id"].startswith("manual-")
+                ):
+                    policy = dict(learned)
+                elif body.fallback_instructions:
+                    policy["instructions"] = body.fallback_instructions
+                if body.instructions and (
+                    body.manual_instructions or body.instructions != COMPACTION_SUMMARY_PROMPT
+                ):
                     policy.update(
                         parent=policy["id"],
                         id="manual-" + hashlib.sha256(body.instructions.encode()).hexdigest()[:16],
@@ -324,18 +340,22 @@ class ConversationExtractor:
             if body.clarification:
                 transcript += "\nPlan clarification before compaction:\n" + body.clarification
             draft = await complete(
-                EXTRACTION_INSTRUCTION,
+                memory_wording("extract.facts"),
                 f"Each memory must fit {limit} cl100k tokens.\n"
                 + policy["instructions"].replace("{messages}", transcript),
                 ExtractionDraft,
             )
 
             async def repair(prompt):
-                return (await complete(EXTRACTION_INSTRUCTION, prompt, SeedSplitDraft)).candidates
+                return (
+                    await complete(memory_wording("extract.facts"), prompt, SeedSplitDraft)
+                ).candidates
 
             facts, groups = [], {}
             locations = {m.id: m.location for m in body.messages}
-            for item in await checked_facts(draft.candidates, limit, repair):
+            for item in await checked_facts(
+                draft.candidates, limit, repair, memory_wording("extract.repair")
+            ):
                 keywords = list(
                     dict.fromkeys(k.strip().casefold() for k in item.keywords if k.strip())
                 )
@@ -361,7 +381,9 @@ class ConversationExtractor:
                 ]
                 try:
                     verdict = await complete(
-                        VERDICT_INSTRUCTION, verdict_prompt(item, nearby), ExtractionVerdictDraft
+                        memory_wording("extract.verdict"),
+                        verdict_prompt(item, nearby),
+                        ExtractionVerdictDraft,
                     )
                     proposed = checked_verdict(verdict, nearby)
                 except (RepairFailed, MemoryModelError):

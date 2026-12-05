@@ -352,6 +352,28 @@ class CuratorTriggerState(Base):
     )
 
 
+class AgentPromptEdit(Base):
+    __tablename__ = "agent_prompt_edit"
+    __table_args__ = (
+        Index(
+            "agent_prompt_latest",
+            "principal_id",
+            "prompt_id",
+            desc("changed_at"),
+            desc("event_uid"),
+        ),
+    )
+
+    event_uid: Mapped[str] = mapped_column(Text, primary_key=True)
+    principal_id: Mapped[str] = mapped_column(Text)
+    prompt_id: Mapped[str] = mapped_column(Text)
+    wording: Mapped[str | None] = mapped_column(Text)
+    base_hash: Mapped[str] = mapped_column(Text)
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("clock_timestamp()")
+    )
+
+
 class CuratorModelPolicy(Base):
     """A-074: append-only policy selections for future curator passes."""
 

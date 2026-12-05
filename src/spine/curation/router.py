@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import Field
 
+from spine.agent_prompts import MEMORY_PROMPTS, read_prompts, save_prompt
 from spine.contracts import ContractModel
 from spine.curation.contracts import (
     CuratorActivity,
@@ -11,6 +12,7 @@ from spine.curation.contracts import (
     CuratorRunRequest,
 )
 from spine.problems import ProblemJSONResponse, problem_openapi, problem_response
+from spine.prompt import PromptEdit
 
 router = APIRouter(tags=["curation"])
 ERRORS = {
@@ -85,3 +87,29 @@ async def run(
 
 
 __all__ = ["router"]
+
+
+@router.get("/v1/agent-prompts")
+async def agent_prompts(request: Request, principal_id: str):
+    if principal_id != request.app.state.settings.owner_principal_id:
+        raise HTTPException(403, "Only the Palace owner can read agent prompts.")
+    async with request.app.state.session_factory() as session:
+        edits = await read_prompts(session, principal_id)
+    return [prompt.describe(edits) for prompt in MEMORY_PROMPTS.values()]
+
+
+@router.put("/v1/agent-prompts/{prompt_id}")
+async def update_agent_prompt(
+    prompt_id: str, body: PromptEdit, request: Request, principal_id: str
+):
+    if principal_id != request.app.state.settings.owner_principal_id:
+        raise HTTPException(403, "Only the Palace owner can configure agent prompts.")
+    if prompt_id not in MEMORY_PROMPTS:
+        raise HTTPException(404, "Unknown Memory prompt.")
+    prompt = MEMORY_PROMPTS[prompt_id]
+    async with request.app.state.session_factory.begin() as session:
+        try:
+            await save_prompt(session, principal_id, prompt, body)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return prompt.describe(await read_prompts(session, principal_id))
