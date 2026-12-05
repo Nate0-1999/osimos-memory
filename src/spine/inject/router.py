@@ -78,6 +78,7 @@ class PrepareRequest(ContractRequest):
     thread_id: UUID
     agent_id: str
     external_session_id: str | None = None
+    host_turn_id: str | None = None
     machine_id: str
     principal_id: str
     project_key: str | None = None
@@ -210,6 +211,7 @@ async def prepare(
                 thread_id=body.thread_id,
                 agent_id=body.agent_id,
                 external_session_id=body.external_session_id,
+                host_turn_id=body.host_turn_id,
                 machine_id=body.machine_id,
                 principal_id=body.principal_id,
                 project_key=body.project_key,

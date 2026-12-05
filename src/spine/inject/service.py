@@ -67,6 +67,7 @@ class PrepareCommand:
     principal_id: str
     project_key: str | None
     external_session_id: str | None = None
+    host_turn_id: str | None = None
     location_path: str | None = None
     current_location: str | None = None
     agent_kind: str
@@ -394,6 +395,7 @@ async def _stamp_thread(
                 postgresql_insert(table)
                 .values(
                     id=command.thread_id,
+                    external_session_id=command.external_session_id,
                     principal_id=command.principal_id,
                     agent_id=command.agent_id,
                     machine_id=command.machine_id,
@@ -444,7 +446,12 @@ async def _stamp_thread(
     if command.mode == "autonomous" and existing["snapshot_ts"] is None:
         raise InvalidRescoreStateError("autonomous mode requires a completed gate prepare")
     await session.execute(
-        update(table).where(table.c.id == command.thread_id).values(snapshot_ts=snapshot_ts)
+        update(table)
+        .where(table.c.id == command.thread_id)
+        .values(
+            snapshot_ts=snapshot_ts,
+            external_session_id=command.external_session_id or existing["external_session_id"],
+        )
     )
 
 
@@ -816,6 +823,9 @@ async def _insert_events(
                     "principal_id": command.principal_id,
                     "machine_id": command.machine_id,
                     "thread_id": str(command.thread_id),
+                    "host_turn_id": command.host_turn_id,
+                    "prompt": command.prompt,
+                    "ts": snapshot_ts.isoformat(),
                 },
             )
         )
@@ -856,6 +866,7 @@ def _event_values(
     return {
         "event_uid": mint_ulid(),
         "injection_id": injection_id,
+        "host_turn_id": command.host_turn_id,
         "thread_id": command.thread_id,
         "agent_id": command.agent_id,
         "machine_id": command.machine_id,

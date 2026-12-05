@@ -120,7 +120,7 @@ def stage(hook, job, event, fd):
                 "INSERT OR IGNORE INTO journal(mid,line) VALUES (?,?)", (mid, line)
             ).rowcount
 
-        def message(mid, stamp, role, content, location):
+        def message(mid, stamp, role, content, location, turn):
             nonlocal tail
             entry = dict(
                 message_id=mid,
@@ -138,6 +138,14 @@ def stage(hook, job, event, fd):
                     tail_message_id=mid,
                     host=hook.host,
                     session_id=hook.session,
+                    turn_id=turn,
+                    injection_sources=(
+                        event["sources"]
+                        if turn and turn == event["turn"]
+                        else hook.get("receipt/" + turn, {})
+                        if turn
+                        else {}
+                    ),
                 ),
             ):
                 tail = mid
@@ -203,7 +211,7 @@ def conversation(hook, event, fd):
             return
         hook.put(key, ["event", digest])
         hook.put(key + "/pending", [hashlib.sha256(line.encode()).hexdigest() for line in lines])
-        yield f"{turn}:{role}", stamp, role, "\n".join(lines), event["cwd"]
+        yield f"{turn}:{role}", stamp, role, "\n".join(lines), event["cwd"], turn
 
     if end > cursor or (find_answer and end):
         with os.fdopen(os.dup(fd), "rb") if fd is not None else open(event["path"], "rb") as stream:
@@ -247,7 +255,7 @@ def conversation(hook, event, fd):
                     hook.put(key + "/joined", [count + len(lines), joined_digest(chain, lines)])
                 if parts and row_turn == turn and parts[0][2] != "user":
                     yield from fallback("user", event["prompt"])
-                yield from (part for part in parts if part[2] not in supplied)
+                yield from ((*part, row_turn) for part in parts if part[2] not in supplied)
             hook.put("rollout-turn/" + source, active)
             hook.put("offset/" + source, stream.tell())
     yield from fallback("user", event["prompt"])

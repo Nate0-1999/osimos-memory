@@ -523,6 +523,8 @@ class Thread(Base):
         server_default=text("now()"),
     )
 
+    external_session_id: Mapped[str | None] = mapped_column(Text)
+
 
 class InjectionEvent(Base):
     """Append-only injection decision and outcome event."""
@@ -573,6 +575,8 @@ class InjectionEvent(Base):
         nullable=False,
         server_default=text("now()"),
     )
+
+    host_turn_id: Mapped[str | None] = mapped_column(Text)
 
 
 class InjectionEventAnnotation(Base):

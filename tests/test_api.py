@@ -74,6 +74,8 @@ SPINE_ROUTES = {
     ("POST", "/v1/curation/runs"),
     ("POST", "/v1/transcripts"),
     ("GET", "/v1/transcripts"),
+    ("GET", "/v1/conversations"),
+    ("GET", "/v1/conversations/{thread_id}/turns"),
     ("GET", "/v1/transcripts/status"),
     ("GET", "/v1/jobs"),
     ("PUT", "/v1/jobs/{job_id}"),
@@ -117,7 +119,7 @@ async def test_health_endpoints_and_auth_are_live(app: FastAPI) -> None:
         "ok": True,
         "version": __version__,
         "api_contract_version": API_CONTRACT_VERSION,
-        "schema_version": "0034",
+        "schema_version": "0035",
     }
     assert healthy_healthz.json()["api_contract_version"] == API_CONTRACT_VERSION
     assert re.fullmatch(r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", API_CONTRACT_VERSION)

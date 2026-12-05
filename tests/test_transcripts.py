@@ -31,6 +31,30 @@ def _record(thread_id: UUID, sequence: int, text_value: str = "hello") -> dict[s
 
 
 @pytest.mark.asyncio
+async def test_conversation_view_reads_transcript_only_turn_for_one_principal(memory_client):
+    """A-057 / M8MS4: a viewer must see the stored answer without exposing another owner's turn."""
+    thread = UUID(int=5740)
+    rows = [_record(thread, 1, "Where is the river?"), _record(thread, 2, "Beside the trail.")]
+    for index, row in enumerate(rows):
+        value = json.loads(row["journal_line"])
+        value.update(record_type="message", host="codex", session_id="river", turn_id="first")
+        value["message"].update(role=("user", "assistant")[index], message_id=str(index))
+        row["journal_line"] = json.dumps(value)
+        row["sha256"] = hashlib.sha256(row["journal_line"].encode()).hexdigest()
+    assert (
+        await memory_client.post("/v1/transcripts", json={"principal_id": "owner", "records": rows})
+    ).is_success
+    listing = await memory_client.get("/v1/conversations", params={"principal_id": "owner"})
+    assert listing.is_success
+    assert listing.json()[0]["first_prompt"] == "Where is the river?"
+    path = f"/v1/conversations/{thread}/turns"
+    (turn,) = (await memory_client.get(path, params={"principal_id": "owner"})).json()
+    assert turn["answer"] == "Beside the trail."
+    assert turn["injections"] == []
+    assert (await memory_client.get(path, params={"principal_id": "other"})).json() == []
+
+
+@pytest.mark.asyncio
 async def test_append_replay_list_and_status_are_exact(memory_client: AsyncClient) -> None:
     """A-057 preserves exact journal bytes and makes retries idempotent."""
     thread_id = UUID(int=5701)
@@ -39,9 +63,7 @@ async def test_append_replay_list_and_status_are_exact(memory_client: AsyncClien
     first = await memory_client.post("/v1/transcripts", json=body)
     replay = await memory_client.post("/v1/transcripts", json=body)
     listing = await memory_client.get("/v1/transcripts", params={"principal_id": "owner"})
-    status = await memory_client.get(
-        "/v1/transcripts/status", params={"principal_id": "owner"}
-    )
+    status = await memory_client.get("/v1/transcripts/status", params={"principal_id": "owner"})
 
     assert first.status_code == 200
     assert first.json()["accepted"] == 2
@@ -95,9 +117,7 @@ async def test_validation_and_database_both_defend_immutability(
     )
     assert response.status_code == 422
 
-    await memory_client.post(
-        "/v1/transcripts", json={"principal_id": "owner", "records": [record]}
-    )
+    await memory_client.post("/v1/transcripts", json={"principal_id": "owner", "records": [record]})
     async with memory_session_factory() as session:
         with pytest.raises(DBAPIError, match="append-only"):
             async with session.begin():
