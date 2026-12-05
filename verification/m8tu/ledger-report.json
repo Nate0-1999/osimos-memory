@@ -7,13 +7,13 @@
     {
       "repo": "spine",
       "base": "37db835df153cb15e5a4fdd559e0b88e68028432",
-      "head": "cca0441d735463340ce825374ee108da1fdfbf6e"
+      "head": "50bc6c05be8c426750fce5224eaba2b13df890b0"
     }
   ],
   "unmapped": {
+    "spine/verification/m8tu/SHA256SUMS": "Packet coverage record and evidence integrity.",
     "spine/verification/m8tu/build-train.txt": "Verification evidence for report 405. No product behavior.",
-    "spine/verification/m8tu/ledger-report.json": "Packet coverage record and evidence integrity.",
-    "spine/verification/m8tu/SHA256SUMS": "Packet coverage record and evidence integrity."
+    "spine/verification/m8tu/ledger-report.json": "Packet coverage record and evidence integrity."
   },
   "unmapped_instruction": "add a row or declare no feature impact (give a reason for each path)",
   "rows": {},
