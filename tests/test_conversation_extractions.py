@@ -909,19 +909,34 @@ async def test_prompt_snapshot_releases_its_connection_before_the_extractor_requ
 
 
 @pytest.mark.parametrize(
-    ("policy_id", "thread", "expected"),
+    ("policy_id", "thread", "fallback", "expected"),
     [
-        ("baseline", None, "Home {messages}"),
-        ("manual-previous", None, "Home {messages}"),
-        ("generation-2", None, "Learned {messages}"),
-        ("generation-2", "Thread {messages}", "Thread {messages}"),
+        ("baseline", None, "Home {messages}", "Home {messages}"),
+        ("manual-previous", None, "Home {messages}", "Home {messages}"),
+        ("generation-2", None, "Home {messages}", "Learned {messages}"),
+        ("generation-2", "Thread {messages}", "Home {messages}", "Thread {messages}"),
+        ("baseline", None, None, "Memory {messages}"),
+        ("manual-previous", None, None, "Memory {messages}"),
     ],
 )
 async def test_compaction_prompt_precedence_preserves_the_incumbent_size(
-    memory_app, memory_client, monkeypatch, policy_id, thread, expected
+    memory_app, memory_client, monkeypatch, policy_id, thread, fallback, expected
 ):
     """P2 / SD-177: changing summary words must preserve the size and policy fields."""
+    import json
+
+    from spine.agent_prompts import MEMORY_PROMPTS
     from spine.extraction import service
+
+    summary = MEMORY_PROMPTS["extract.summary"]
+    url = "/v1/agent-prompts/extract.summary"
+    edit = {"base_hash": summary.digest, "text": "Memory {messages}"}
+    saved = await memory_client.put(url, params={"principal_id": "local"}, json=edit)
+    assert saved.status_code == 200, saved.text
+    invalid = await memory_client.put(
+        url, params={"principal_id": "local"}, json={**edit, "text": "Missing slot"}
+    )
+    assert invalid.status_code == 422 and "{messages}" in invalid.json()["detail"]
 
     async def snapshot(session, owner):
         return {
@@ -938,6 +953,7 @@ async def test_compaction_prompt_precedence_preserves_the_incumbent_size(
     memory_app.state.extractor.provider = ScriptedExtractor(
         dict(working_summary="", open_loops=[], candidates=[])
     )
+    messages = [{"id": "one", "role": "user", "text": "Keep the next date."}]
     response = await memory_client.post(
         "/v1/conversation-extractions",
         json={
@@ -945,12 +961,16 @@ async def test_compaction_prompt_precedence_preserves_the_incumbent_size(
             "host": "editor",
             "thread": "policies",
             "reason": "compaction",
-            "fallback_instructions": "Home {messages}",
+            "fallback_instructions": fallback,
             "instructions": thread,
-            "messages": [{"id": "one", "role": "user", "text": "Keep the next date."}],
+            "messages": messages,
         },
     )
     assert response.status_code == 200, response.text
+    request = memory_app.state.extractor.provider.calls[0][-1]["content"]
+    assert request == "Each memory must fit 17 cl100k tokens.\n" + expected.replace(
+        "{messages}", json.dumps(messages)
+    )
     policy = response.json()["policy"]
     assert (policy["instructions"], policy["memory_size"], policy.get("marker")) == (
         expected,

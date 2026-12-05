@@ -70,10 +70,10 @@ class Prompt:
             return value.rstrip() + "\n" + self.template
         # Callers can append a validation error or prepend a workflow outside this template.
         passage = self.template[len(before) : len(self.template) - len(after)]
-        if passage[:1].isspace() and not value[:1].isspace():
-            value = passage[: len(passage) - len(passage.lstrip())] + value
-        if passage[-1:].isspace() and not value[-1:].isspace():
-            value += passage[len(passage.rstrip()) :]
+        if passage[:1].isspace():
+            value = passage[: len(passage) - len(passage.lstrip())] + value.lstrip()
+        if passage[-1:].isspace():
+            value = value.rstrip() + passage[len(passage.rstrip()) :]
         return before + value + after
 
     def describe(self, edits):

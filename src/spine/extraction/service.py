@@ -307,10 +307,11 @@ class ConversationExtractor:
                     )
 
         try:
+            summary = memory_wording("extract.summary")
             policy = dict(
                 id="baseline",
                 parent=None,
-                instructions=COMPACTION_SUMMARY_PROMPT,
+                instructions=summary,
                 memory_size=min(128, self.settings.memory_max_tokens),
             )
             if body.reason == "compaction":
@@ -318,7 +319,7 @@ class ConversationExtractor:
                     learned = (await compaction_snapshot(session, body.principal_id))["active"]
                 policy.update(learned or {})
                 if policy["id"] == "baseline" or policy["id"].startswith("manual-"):
-                    policy["instructions"] = body.fallback_instructions or COMPACTION_SUMMARY_PROMPT
+                    policy["instructions"] = body.fallback_instructions or summary
                 if body.instructions and (
                     body.manual_instructions or body.instructions != COMPACTION_SUMMARY_PROMPT
                 ):

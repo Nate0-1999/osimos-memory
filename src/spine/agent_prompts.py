@@ -67,10 +67,10 @@ MEMORY_PROMPTS = {
             "Extractor",
             "Summary used for this extraction",
             COMPACTION_SUMMARY_PROMPT,
-            fixed=True,
+            required=("{messages}",),
             context=(
-                "Harness → Compaction controls the host fallback. A thread instruction or "
-                "learned strategy can apply."
+                "Thread instructions take priority, followed by an active learned generation, "
+                "a host fallback, then this Memory prompt."
             ),
         ),
         Prompt(

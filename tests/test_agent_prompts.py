@@ -125,3 +125,54 @@ async def test_failed_run_hint_names_only_the_edits_used_in_that_run(memory_sess
             assert retry.name in hint and MEMORY_PROMPTS[ids[0]].name not in hint
             assert "Settings → Agents" in hint and "restore the default" in hint
     assert edited_prompt_hint(*ids) == ""
+
+
+@pytest.mark.parametrize("memory_app", [{"owner_principal_id": "fixture-owner"}], indirect=True)
+async def test_curator_pass_sends_the_saved_review_to_the_provider(
+    memory_app, memory_client, embedding_provider, memory_session_factory
+):
+    """P2 / SD-176: the curator's first provider request must contain the owner's saved review."""
+    import httpx
+    from test_curation import _install_fixture_curator, _seed_mess
+
+    from spine.curation.provider import OpenRouterCuratorProvider
+
+    principal = "fixture-owner"
+    await _seed_mess(memory_client, embedding_provider, memory_session_factory)
+    _install_fixture_curator(memory_app, memory_session_factory)
+    prompt = MEMORY_PROMPTS["curator.review"]
+    guidance = "Check each date in the finding."
+    saved = await memory_client.put(
+        "/v1/agent-prompts/curator.review",
+        params={"principal_id": principal},
+        json={"text": guidance, "base_hash": prompt.digest},
+    )
+    assert saved.status_code == 200
+    requests = []
+
+    def reply(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": []})
+        requests.append(json.loads(request.content)["messages"][0]["content"])
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {"message": {"content": '{"action":"keep","rationale":"Distinct findings."}'}}
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as transport:
+        memory_app.state.curator_service._provider = OpenRouterCuratorProvider(
+            api_key="fixture",
+            model="openai:fixture",
+            client=transport,
+            base_url="http://recorded.invalid/v1",
+            spend_service=memory_app.state.spend_service,
+        )
+        result = await memory_client.post(
+            "/v1/curation/runs", json={"principal_id": principal, "machine_id": "fixture"}
+        )
+        assert result.is_success, result.text
+    assert requests and all(guidance in system for system in requests)
