@@ -7,7 +7,7 @@
     {
       "repo": "spine",
       "base": "380221ab521e955adab30f108ca83e388f445e8c",
-      "head": "179fc04bb8a2bf3ac948fca2823bdc8810157ddc"
+      "head": "0dd50edb42990306a41164edee8c951d7e62a3a0"
     }
   ],
   "unmapped": {
@@ -26,6 +26,7 @@
     "spine/tests/test_db.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
     "spine/tests/test_host_hook.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
     "spine/tests/test_inject_api.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
+    "spine/tests/test_learner_api.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
     "spine/tests/test_m2n_migrations.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
     "spine/tests/test_migration.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
     "spine/tests/test_projection_revisions.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
