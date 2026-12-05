@@ -672,15 +672,23 @@ async def test_background_retrain_crosses_authentic_floor_and_never_activates(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("startup_has_data", [False, True])
 async def test_real_compaction_worker_persists_background_inactive_winner(
     memory_session_factory: async_sessionmaker[AsyncSession],
+    startup_has_data: bool,
 ) -> None:
     """SPEC D.2 144/153: a compaction event can propose but never activate a winner."""
 
     await _reset_proposals(memory_session_factory)
     completed: asyncio.Queue[None] = asyncio.Queue()
+    startup_checked = asyncio.Event()
 
     class ObservedLearnerService(LearnerService):
+        async def retrain_if_due(self) -> RetrainResponse | None:
+            result = await super().retrain_if_due()
+            startup_checked.set()
+            return result
+
         async def compact(self, trigger) -> RetrainResponse:
             result = await super().compact(trigger)
             await completed.put(None)
@@ -694,11 +702,16 @@ async def test_real_compaction_worker_persists_background_inactive_winner(
     )
 
     worker = LearnerWorker(service)
-    worker.start()
-    try:
-        assert completed.empty()
+    if startup_has_data:
         await _insert_gate(memory_session_factory, gate=33)
         await _insert_gate(memory_session_factory, gate=34)
+    worker.start()
+    try:
+        await asyncio.wait_for(startup_checked.wait(), timeout=2)
+        assert completed.empty()
+        if not startup_has_data:
+            await _insert_gate(memory_session_factory, gate=33)
+            await _insert_gate(memory_session_factory, gate=34)
         for _ in range(2):
             worker.notify(OptimizationTrigger(event_uid="compaction-event", thread_id=UUID(int=33)))
             await asyncio.wait_for(completed.get(), timeout=2)
@@ -706,9 +719,21 @@ async def test_real_compaction_worker_persists_background_inactive_winner(
         await worker.stop()
 
     async with memory_session_factory() as session:
-        assert await session.scalar(select(func.count()).select_from(LearnerRun)) == 1
-        run = await session.scalar(select(LearnerRun).where(LearnerRun.trigger == "background"))
-    assert run is not None
+        records = (
+            await session.execute(
+                select(
+                    OptimizationRun.trigger_event_uid, OptimizationRun.trigger_thread_id, LearnerRun
+                ).join(LearnerRun, LearnerRun.run_uid == OptimizationRun.run_uid)
+            )
+        ).all()
+        assert await session.scalar(select(func.count()).select_from(LearnerRun)) == len(records)
+        compactions = [row for row in records if row.trigger_event_uid == "compaction-event"]
+        assert len(compactions) == 1
+        assert compactions[0].trigger_thread_id == UUID(int=33)
+        cadence = [row for row in records if row.trigger_event_uid != "compaction-event"]
+        assert [row.trigger_thread_id for row in cadence] == ([None] if startup_has_data else [])
+        run = compactions[0].LearnerRun
+        assert run.trigger == "background"
     assert run.result == "proposed"
     assert run.proposal_version is not None
     async with memory_session_factory() as session:

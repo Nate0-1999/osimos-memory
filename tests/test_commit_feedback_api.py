@@ -1823,6 +1823,11 @@ async def test_answer_membership_includes_only_this_turns_marks(
     assert _assert_json(await memory_client.post("/v1/inject/answer", json=answer), 200) == {
         "cited_memory_ids": []
     }
+    mark = {"injection_id": batch, "principal_id": "owner", "memory_id": str(member)}
+    for signal, expected in [("mid_thread_removed", 422), ("mid_thread_added", 200)]:
+        _assert_json(await memory_client.post("/v1/feedback", json={**mark, "signal": signal}), 200)
+        response = await memory_client.post("/v1/inject/answer", json=answer)
+        assert response.status_code == expected
     answer["memory_ids"].append(str(uuid4()))
     _assert_problem(
         await memory_client.post("/v1/inject/answer", json=answer), 422, "POST /v1/inject/answer"
@@ -1895,6 +1900,42 @@ async def test_successful_answer_wakes_learner(
         200,
     )
     notify.assert_called_once_with()
+
+
+async def test_removing_absent_member_of_replayable_turn_never_scores_an_add(
+    memory_client, memory_session_factory, embedding_provider
+):
+    """A-036: a removal cannot supply a positive training example on a replayable turn."""
+    await _insert_memory(
+        memory_session_factory, memory_id=uuid4(), label="First", body="First fact"
+    )
+    batch = await _prepare_turn(memory_client, embedding_provider)
+    missed = uuid4()
+    await _insert_memory(memory_session_factory, memory_id=missed, label="Later", body="Later fact")
+    mark = {
+        "injection_id": batch,
+        "memory_id": str(missed),
+        "principal_id": "owner",
+        "historical": True,
+    }
+    event = select(InjectionEvent.outcome).where(
+        InjectionEvent.injection_id == UUID(batch), InjectionEvent.memory_id == missed
+    )
+    embedding_provider.calls.clear()
+    _assert_problem(
+        await memory_client.post("/v1/feedback", json={**mark, "signal": "mid_thread_removed"}),
+        404,
+        "POST /v1/feedback",
+    )
+    assert not embedding_provider.calls
+    async with memory_session_factory() as session:
+        assert (await session.scalars(event)).all() == []
+    _assert_json(
+        await memory_client.post("/v1/feedback", json={**mark, "signal": "mid_thread_added"}), 200
+    )
+    assert embedding_provider.calls
+    async with memory_session_factory() as session:
+        assert (await session.scalars(event)).all() == ["mid_thread_added"]
 
 
 async def test_missed_member_embeds_outside_batch_locks(

@@ -461,9 +461,16 @@ def ungraded_reason(injection_id: UUID, signal: str, veto: bool = False) -> str:
 
 
 def _ungraded_members(injection_id: UUID):
-    return select(MemoryRevision.memory_id).where(
-        MemoryRevision.editor == "system:feedback",
-        MemoryRevision.reason == ungraded_reason(injection_id, "mid_thread_added"),
+    added = ungraded_reason(injection_id, "mid_thread_added")
+    removed = ungraded_reason(injection_id, "mid_thread_removed")
+    latest = func.max(MemoryRevision.revision)
+    return (
+        select(MemoryRevision.memory_id)
+        .where(
+            MemoryRevision.editor == "system:feedback", MemoryRevision.reason.in_([added, removed])
+        )
+        .group_by(MemoryRevision.memory_id)
+        .having(latest == latest.filter(MemoryRevision.reason == added))
     )
 
 
