@@ -7,7 +7,7 @@
     {
       "repo": "spine",
       "base": "3609f55fffe6f7e53e667392a2ca348143459780",
-      "head": "1f0ed42b1b0c698fbc0daba67c56bb61c20040aa"
+      "head": "9c71ef7d11f8a38264bbd07d2ec8186e38f05c51"
     }
   ],
   "unmapped": {
@@ -21,15 +21,18 @@
     "spine/src/spine/extraction/facts.py": "Memory uses the owner’s stored instructions when starting a curator, extraction or learner pass.",
     "spine/src/spine/extraction/service.py": "Memory uses the owner’s stored instructions when starting a curator, extraction or learner pass.",
     "spine/src/spine/prompt.py": "Memory uses the owner’s stored instructions when starting a curator, extraction or learner pass.",
-    "spine/tests/prompt_default_hashes.json": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
+    "spine/tests/conftest.py": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
+    "spine/tests/prompt_defaults.json": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
     "spine/tests/test_agent_prompts.py": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
     "spine/tests/test_api.py": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
+    "spine/tests/test_compaction_learning.py": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
+    "spine/tests/test_conversation_extractions.py": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
     "spine/tests/test_db.py": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
     "spine/tests/test_m2n_migrations.py": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
     "spine/tests/test_migration.py": "Verifies prompt storage, migration, request parity or API inventory. No separate feature surface.",
+    "spine/verification/m8ms5/FL-035.png": "Packet report, screenshots, checksum or coverage evidence for the Settings walk.",
     "spine/verification/m8ms5/SHA256SUMS": "Packet report, screenshots, checksum or coverage evidence for the Settings walk.",
-    "spine/verification/m8ms5/ledger-report.json": "Packet report, screenshots, checksum or coverage evidence for the Settings walk.",
-    "spine/verification/m8ms5/FL-035.png": "Packet report, screenshots, checksum or coverage evidence for the Settings walk."
+    "spine/verification/m8ms5/ledger-report.json": "Packet report, screenshots, checksum or coverage evidence for the Settings walk."
   },
   "unmapped_instruction": "add a row or declare no feature impact (give a reason for each path)",
   "rows": {
