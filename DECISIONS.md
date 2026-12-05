@@ -1633,3 +1633,7 @@ PRECEDENT: SD-100, A-020, A-021 and draft A-098. Keep exclusions, the last route
 by each strategy and its known context size beside the home's settings. Exclude rows before
 the frontier is computed. A catalog outage can reuse an eligible pick for the same strategy.
 The shared resolver accepts this home store explicitly. The Palace curator retains its own policy.
+
+## M8MS4 — Read the evidence for a turn [P1.5]
+
+SD-175 and A-057. Contract 0.1.118 reads stored transcripts, frozen injection scores and review origins by principal. Match a turn to a batch by the recorded host turn, delivered block or Harness gate event. Keep older unlinked batches individually readable even when two prompts have identical text.
