@@ -30,6 +30,8 @@ class ConversationExtraction(ContractModel):
     project_key: str | None = None
     location: str | None = None
     instructions: str | None = None
+    fallback_instructions: str | None = None
+    manual_instructions: bool = False
     memory_size: int | None = Field(default=None, gt=0)
     clarification: str | None = None
 

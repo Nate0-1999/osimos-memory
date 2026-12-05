@@ -867,3 +867,114 @@ async def test_sequential_online_boundaries_extract_one_span(
             ]
         )
     assert len(provider.calls) == 1
+
+
+async def test_prompt_snapshot_releases_its_connection_before_the_extractor_request(
+    memory_app, memory_client, memory_session_factory
+):
+    """P2 / SD-177 / ADR-022: extractors can wait on the model without holding a connection."""
+    from spine.agent_prompts import MEMORY_PROMPTS
+
+    pool = memory_session_factory.kw["bind"].sync_engine.pool
+    observations = []
+
+    class Provider(ScriptedExtractor):
+        async def complete(self, messages, **kwargs):
+            observations.append((pool.checkedout(), messages[0]["content"]))
+            return await super().complete(messages, **kwargs)
+
+    extractor = memory_app.state.extractor
+    extractor.provider = Provider(dict(working_summary="Meeting", open_loops=[], candidates=[]))
+    prompt = MEMORY_PROMPTS["extract.facts"]
+    save = await memory_client.put(
+        "/v1/agent-prompts/extract.facts",
+        params={"principal_id": "local"},
+        json={"text": "Keep meeting dates.", "base_hash": prompt.digest},
+    )
+    assert save.status_code == 200
+    response = await memory_client.post(
+        "/v1/conversation-extractions",
+        json={
+            "principal_id": "local",
+            "host": "editor",
+            "thread": "pool-test",
+            "reason": "compaction",
+            "messages": [{"id": "m1", "role": "user", "text": "The group meets on Monday."}],
+        },
+    )
+    assert response.status_code == 200, response.text
+    [(checked_out, words)] = observations
+    assert "Keep meeting dates." in words
+    assert checked_out == 0
+
+
+@pytest.mark.parametrize(
+    ("policy_id", "thread", "fallback", "expected"),
+    [
+        ("baseline", None, "Home {messages}", "Home {messages}"),
+        ("manual-previous", None, "Home {messages}", "Home {messages}"),
+        ("generation-2", None, "Home {messages}", "Learned {messages}"),
+        ("generation-2", "Thread {messages}", "Home {messages}", "Thread {messages}"),
+        ("baseline", None, None, "Memory {messages}"),
+        ("manual-previous", None, None, "Memory {messages}"),
+    ],
+)
+async def test_compaction_prompt_precedence_preserves_the_incumbent_size(
+    memory_app, memory_client, monkeypatch, policy_id, thread, fallback, expected
+):
+    """P2 / SD-177: changing summary words must preserve the size and policy fields."""
+    import json
+
+    from spine.agent_prompts import MEMORY_PROMPTS
+    from spine.extraction import service
+
+    summary = MEMORY_PROMPTS["extract.summary"]
+    url = "/v1/agent-prompts/extract.summary"
+    edit = {"base_hash": summary.digest, "text": "Memory {messages}"}
+    saved = await memory_client.put(url, params={"principal_id": "local"}, json=edit)
+    assert saved.status_code == 200, saved.text
+    invalid = await memory_client.put(
+        url, params={"principal_id": "local"}, json={**edit, "text": "Missing slot"}
+    )
+    assert invalid.status_code == 422 and "{messages}" in invalid.json()["detail"]
+
+    async def snapshot(session, owner):
+        return {
+            "active": {
+                "id": policy_id,
+                "parent": "previous",
+                "instructions": "Learned {messages}",
+                "memory_size": 17,
+                "marker": "retained",
+            }
+        }
+
+    monkeypatch.setattr(service, "compaction_snapshot", snapshot)
+    memory_app.state.extractor.provider = ScriptedExtractor(
+        dict(working_summary="", open_loops=[], candidates=[])
+    )
+    messages = [{"id": "one", "role": "user", "text": "Keep the next date."}]
+    response = await memory_client.post(
+        "/v1/conversation-extractions",
+        json={
+            "principal_id": "local",
+            "host": "editor",
+            "thread": "policies",
+            "reason": "compaction",
+            "fallback_instructions": fallback,
+            "instructions": thread,
+            "messages": messages,
+        },
+    )
+    assert response.status_code == 200, response.text
+    request = memory_app.state.extractor.provider.calls[0][-1]["content"]
+    assert request.partition("\nReturn JSON matching ")[0] == (
+        "Each memory must fit 17 cl100k tokens.\n"
+        + expected.replace("{messages}", json.dumps(messages))
+    )
+    policy = response.json()["policy"]
+    assert (policy["instructions"], policy["memory_size"], policy.get("marker")) == (
+        expected,
+        17,
+        "retained",
+    )

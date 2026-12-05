@@ -11,6 +11,7 @@ from typing import Protocol
 import httpx
 from pydantic import ValidationError
 
+from spine.agent_prompts import edited_prompt_hint, memory_wording
 from spine.curation.contracts import (
     CuratorVerdictDraft,
     HealthFinding,
@@ -314,12 +315,7 @@ class OpenRouterCuratorProvider(OpenRouterBackgroundProvider):
         messages = [
             {
                 "role": "system",
-                "content": (
-                    "You are a minimally invasive memory curator. Read the supplied "
-                    "deterministic finding. Return one JSON object matching the "
-                    "schema. Judge only; never claim you changed data. Prefer keep "
-                    "when uncertain."
-                ),
+                "content": (memory_wording("curator.review")),
             },
             {"role": "user", "content": prompt},
         ]
@@ -348,13 +344,14 @@ class OpenRouterCuratorProvider(OpenRouterBackgroundProvider):
                 if attempt == 1:
                     raise CuratorProviderError(
                         f"curator verdict response was malformed: {error}"
+                        + edited_prompt_hint("curator.review", "curator.action", "curator.retry")
                     ) from exc
                 messages = [
                     *messages,
                     {"role": "assistant", "content": content},
                     {
                         "role": "user",
-                        "content": "That verdict was invalid: "
+                        "content": memory_wording("curator.retry")
                         + error
                         + ". Return the complete JSON verdict.",
                     },
@@ -382,21 +379,7 @@ def _verdict_prompt(finding: HealthFinding, report: PalaceHealthReport) -> str:
             "allowed_actions": allowed,
             "schema": CuratorVerdictDraft.model_json_schema(),
             "surgeon_order": ["keep", "edge", "edit", "merge", "rewrite"],
-            "constraints": [
-                "A merge must preserve every fact and qualifier from every source; "
-                "combine losslessly, never summarize away distinct information.",
-                "A merge must retain every source qualifier, including eligibility, payment "
-                "location and payee. Rewording a detail does not make it disposable; if you "
-                "cannot preserve every detail in the combined body, choose keep.",
-                "Similar relevance scores nominate a pair, but do not establish semantic "
-                "duplication. Choose keep if the sources contain independent facts.",
-                "If the sources assert incompatible values for the same fact, choose contradict; "
-                "never combine competing truth claims into a merge. Choose supersede only when "
-                "a source explicitly says it replaces the other.",
-                "split only on semantic boundaries",
-                "use 2-5 distinct lowercase keywords",
-                "when uncertain choose keep",
-            ],
+            "constraints": memory_wording("curator.action").splitlines(),
         },
         sort_keys=True,
         separators=(",", ":"),

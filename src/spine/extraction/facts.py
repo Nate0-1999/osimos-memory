@@ -185,7 +185,18 @@ class RepairFailed(ValueError):
     """A model returned unusable replacements for a fact."""
 
 
-async def checked_facts(facts, limit, repair):
+FACT_REPAIR = (
+    ". First check whether this is one claim or several. For one "
+    "claim, SHORTEN it to one memory, keeping its meaning and qualifiers "
+    "and removing repetition. Reuse the original wording of schedules, "
+    "quantities, conditions and exceptions. SPLIT only for multiple "
+    "independently changeable claims; a duty's schedule, steps and "
+    "exceptions stay together. Return the "
+    "memories that replace it, each standing alone:\n"
+)
+
+
+async def checked_facts(facts, limit, repair, instruction=FACT_REPAIR):
     checked: list[Any] = []
     for fact in facts:
         pieces = [fact]
@@ -201,13 +212,7 @@ async def checked_facts(facts, limit, repair):
                 try:
                     replacements = await repair(
                         "; ".join(problems).capitalize()
-                        + ". First check whether this is one claim or several. For one "
-                        "claim, SHORTEN it to one memory, keeping its meaning and qualifiers "
-                        "and removing repetition. Reuse the original wording of schedules, "
-                        "quantities, conditions and exceptions. SPLIT only for multiple "
-                        "independently changeable claims; a duty's schedule, steps and "
-                        "exceptions stay together. Return the "
-                        "memories that replace it, each standing alone:\n"
+                        + instruction
                         + piece.model_dump_json(exclude={"source_message_ids"}),
                     )
                 except RepairFailed:

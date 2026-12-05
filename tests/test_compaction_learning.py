@@ -57,11 +57,15 @@ async def test_stalled_backtest_request_goes_back_once(
                     },
                 },
             )
-        return httpx.Response(200, request=request, json={
-            "id": "gen-1",
-            "usage": {"cost": 0.002},
-            "choices": [{"message": {"content": '{"facts": ["Keep the copper notebook."]}'}}],
-        })
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "id": "gen-1",
+                "usage": {"cost": 0.002},
+                "choices": [{"message": {"content": '{"facts": ["Keep the copper notebook."]}'}}],
+            },
+        )
 
     class Spend:
         async def append(self, events):
@@ -72,7 +76,9 @@ async def test_stalled_backtest_request_goes_back_once(
         httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(provider), **kw)
     )
     settings = Settings(
-        database_url="postgresql+asyncpg://unused", token="unused", openai_api_key="unused",
+        database_url="postgresql+asyncpg://unused",
+        token="unused",
+        openai_api_key="unused",
         chat_model="anthropic:claude-sonnet-4-6",
     )
     policy = CuratorPolicy(memory_session_factory, settings.chat_model)
@@ -175,11 +181,19 @@ async def test_losing_or_verification_replay_never_changes_instructions(
                 (:event, :memory, 'owner', 'studio', 'compaction', 'used', 'cited', now())"""),
                 {"event": mint_ulid(), "memory": UUID(int=index + 1)},
             )
-    calls = 0
+    from spine.agent_prompts import MEMORY_PROMPTS, save_prompt
+    from spine.prompt import PromptEdit
+
+    guidance = "Prefer the dated outcomes."
+    async with memory_session_factory() as session, session.begin():
+        for key in ("learner.propose", "learner.replay"):
+            prompt = MEMORY_PROMPTS[key]
+            await save_prompt(
+                session, "owner", prompt, PromptEdit(text=guidance, base_hash=prompt.digest)
+            )
 
     async def model_call(prompt, uid, costs, **kwargs):
-        nonlocal calls
-        calls += 1
+        assert guidance in prompt
         if kwargs.get("kind") != "replay":
             return {"instructions": "Forget decisions: {messages}", "memory_size": size}
         return {"facts": ["Keep the copper notebook."] if "Remember decisions:" in prompt else []}

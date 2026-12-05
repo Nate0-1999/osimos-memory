@@ -818,6 +818,17 @@
             ],
             "title": "Clarification"
           },
+          "fallback_instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Instructions"
+          },
           "host": {
             "minLength": 1,
             "title": "Host",
@@ -855,6 +866,11 @@
               }
             ],
             "title": "Machine Id"
+          },
+          "manual_instructions": {
+            "default": false,
+            "title": "Manual Instructions",
+            "type": "boolean"
           },
           "memory_size": {
             "anyOf": [
@@ -4265,6 +4281,32 @@
           "updated"
         ],
         "title": "ProjectBackfillResponse",
+        "type": "object"
+      },
+      "PromptEdit": {
+        "properties": {
+          "base_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Base Hash",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "text",
+          "base_hash"
+        ],
+        "title": "PromptEdit",
         "type": "object"
       },
       "PurposeSpendRow": {
@@ -8326,6 +8368,115 @@
         "summary": "Retrain",
         "tags": [
           "learner"
+        ]
+      }
+    },
+    "/v1/agent-prompts": {
+      "get": {
+        "operationId": "agent_prompts_v1_agent_prompts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "principal_id",
+            "required": true,
+            "schema": {
+              "title": "Principal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "StaticBearer": []
+          }
+        ],
+        "summary": "Agent Prompts",
+        "tags": [
+          "curation"
+        ]
+      }
+    },
+    "/v1/agent-prompts/{prompt_id}": {
+      "put": {
+        "operationId": "update_agent_prompt_v1_agent_prompts__prompt_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prompt_id",
+            "required": true,
+            "schema": {
+              "title": "Prompt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "principal_id",
+            "required": true,
+            "schema": {
+              "title": "Principal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "StaticBearer": []
+          }
+        ],
+        "summary": "Update Agent Prompt",
+        "tags": [
+          "curation"
         ]
       }
     },

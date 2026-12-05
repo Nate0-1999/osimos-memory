@@ -9,6 +9,7 @@ from sqlalchemy import func, insert, select, text
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from spine.agent_prompts import memory_prompt_run
 from spine.curation.contracts import (
     CuratorActivity,
     CuratorRunReceipt,
@@ -159,12 +160,13 @@ class CuratorService:
             run_uid = mint_ulid()
             try:
                 await record_progress(self._session_factory, principal_id, run_uid, "run.started")
-                receipt = await self._run_locked(
-                    principal_id,
-                    run_uid=run_uid,
-                    machine_id=machine_id,
-                    trigger=trigger,
-                )
+                async with memory_prompt_run(lock_session, principal_id):
+                    receipt = await self._run_locked(
+                        principal_id,
+                        run_uid=run_uid,
+                        machine_id=machine_id,
+                        trigger=trigger,
+                    )
                 await record_progress(self._session_factory, principal_id, run_uid,
                                       "run.completed" if receipt.status == "completed"
                                       else "run.failed")

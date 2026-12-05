@@ -36,7 +36,7 @@ def main() -> None:
         make_alembic_config("postgresql+asyncpg://unused:unused@localhost/unused")
     )
     assert scripts.get_base() == "0001"
-    assert scripts.get_heads() == ["0035"]
+    assert scripts.get_heads() == ["0036"]
 
     with TemporaryDirectory(prefix="osimos-memory-wheel-") as temporary_directory:
         root = Path(temporary_directory)
