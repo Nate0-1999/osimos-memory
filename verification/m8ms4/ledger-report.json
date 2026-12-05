@@ -7,7 +7,7 @@
     {
       "repo": "spine",
       "base": "380221ab521e955adab30f108ca83e388f445e8c",
-      "head": "38d83fe1275fe8da3f3f5038bdd186740810f7fe"
+      "head": "179fc04bb8a2bf3ac948fca2823bdc8810157ddc"
     }
   ],
   "unmapped": {
@@ -22,15 +22,19 @@
     "spine/src/spine/transcripts/conversations.py": "Implements the conversation or capture path exercised under FL-012, FL-023 and the installed turn walk in report 402.",
     "spine/src/spine/transcripts/router.py": "Implements the conversation or capture path exercised under FL-012, FL-023 and the installed turn walk in report 402.",
     "spine/tests/test_api.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
+    "spine/tests/test_commit_feedback_api.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
     "spine/tests/test_db.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
+    "spine/tests/test_host_hook.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
+    "spine/tests/test_inject_api.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
     "spine/tests/test_m2n_migrations.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
     "spine/tests/test_migration.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
+    "spine/tests/test_projection_revisions.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
     "spine/tests/test_transcripts.py": "Regression, fixture or packaging verification for the conversation reads and keyless viewer.",
-    "spine/verification/m8ms4/SHA256SUMS": "Packet coordination, handoff or verification evidence for this viewer; no additional runtime surface.",
-    "spine/verification/m8ms4/ledger-report.json": "Packet coordination, handoff or verification evidence for this viewer; no additional runtime surface.",
     "spine/verification/m8ms4/FL-012.png": "Packet coordination, handoff or verification evidence for this viewer; no additional runtime surface.",
     "spine/verification/m8ms4/FL-023.png": "Packet coordination, handoff or verification evidence for this viewer; no additional runtime surface.",
-    "spine/verification/m8ms4/FL-048.png": "Packet coordination, handoff or verification evidence for this viewer; no additional runtime surface."
+    "spine/verification/m8ms4/FL-048.png": "Packet coordination, handoff or verification evidence for this viewer; no additional runtime surface.",
+    "spine/verification/m8ms4/SHA256SUMS": "Packet coordination, handoff or verification evidence for this viewer; no additional runtime surface.",
+    "spine/verification/m8ms4/ledger-report.json": "Packet coordination, handoff or verification evidence for this viewer; no additional runtime surface."
   },
   "unmapped_instruction": "add a row or declare no feature impact (give a reason for each path)",
   "rows": {
@@ -40,7 +44,23 @@
       "protected": true,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
+    },
+    "FL-019": {
+      "label": "One-tap removal of an injected memory, with near-miss memories just below the cutoff shown so they can be added back.",
+      "walk": "At the gate, tap \u00d7 on one memory and add one near-miss back; the count line updates.",
+      "protected": true,
+      "verdict": "OUTSIDE-WALK",
+      "flag": "",
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
+    },
+    "FL-020": {
+      "label": "A one-tap removal at the gate means 'not relevant' by default.",
+      "walk": "Tap \u00d7 on a gate row; the removal is recorded as 'not relevant'.",
+      "protected": true,
+      "verdict": "OUTSIDE-WALK",
+      "flag": "",
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-022": {
       "label": "After the first prompt the user can still see and remove injected memories mid-thread, ad hoc, without being prompted.",
@@ -48,7 +68,7 @@
       "protected": true,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-023": {
       "label": "One view of every axis feeding the injection algorithm for an active memory.",
@@ -65,7 +85,7 @@
       "protected": true,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-026": {
       "label": "The keyword, project key and origin path columns on a memory are filled in and factored into scoring.",
@@ -73,7 +93,7 @@
       "protected": true,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-027": {
       "label": "Every scoring axis (such as time since creation and directory distance from where the memory was made) is turned into a number and normalized into the memory score, and there is a thread similarity axis.",
@@ -81,7 +101,7 @@
       "protected": true,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-028": {
       "label": "A memory share of the context window, shown and editable, with unused allotment returned to chat history.",
@@ -89,7 +109,23 @@
       "protected": true,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
+    },
+    "FL-031": {
+      "label": "The gate as a visualization-plus-input module showing each memory's injection score.",
+      "walk": "The gate overlay shows each memory's injection score and takes removals.",
+      "protected": true,
+      "verdict": "OUTSIDE-WALK",
+      "flag": "",
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
+    },
+    "FL-033": {
+      "label": "Constitution: A near-miss 'never show this' veto (Aug 21 leak-fix packet).",
+      "walk": "On an injected or near-miss memory there are two small buttons: \u00d7 removes it from this thread (not relevant; alt/long-press for wrong/never) and \u00d7! deletes it permanently after a yes/no confirmation; no four sub-headings above the list (owner, 2026-09-22).",
+      "protected": true,
+      "verdict": "OUTSIDE-WALK",
+      "flag": "",
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-048": {
       "label": "A permanent back-test table of every human add and removal of a memory, as the training data for the injection algorithm.",
@@ -131,7 +167,7 @@
       "protected": false,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-025": {
       "label": "A live boost within the session for a memory the human added earlier in that session.",
@@ -139,7 +175,7 @@
       "protected": false,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-029": {
       "label": "Pinned memories go into the context window even beyond the memory share.",
@@ -147,7 +183,7 @@
       "protected": false,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-032": {
       "label": "The Injection Console: see the weights, simulate a change to them and test the result, and force a new set of values.",
@@ -155,7 +191,7 @@
       "protected": false,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-047": {
       "label": "User edits to injected memories recorded as tuning signals.",
@@ -163,7 +199,7 @@
       "protected": false,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-054": {
       "label": "Simulate: change weights and back-test the result before forcing them.",
@@ -171,7 +207,7 @@
       "protected": false,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-063": {
       "label": "The scorer need not stay linear forever, and black-box changes from optimization are fine as long as the features being weighted stay understandable.",
@@ -179,7 +215,7 @@
       "protected": false,
       "verdict": "OUTSIDE-WALK",
       "flag": "",
-      "observed": "NONE: The viewer walk read a frozen selection, inspected scores and corrected its two members. It did not exercise this separate scoring, training or gate operation."
+      "observed": "NONE: The viewer walk inspected and corrected a scored batch and reloaded an ungraded correction on another turn. It did not exercise this separate scoring, training or gate operation."
     },
     "FL-162": {
       "label": "Easy onboarding from a single splash repo, needing only two secrets: a GCP credential and an OpenRouter key.",
@@ -239,11 +275,7 @@
     "FL-016": "outside diff",
     "FL-017": "outside diff",
     "FL-018": "outside diff",
-    "FL-019": "outside diff",
-    "FL-020": "outside diff",
     "FL-030": "outside diff",
-    "FL-031": "outside diff",
-    "FL-033": "outside diff",
     "FL-034": "outside diff",
     "FL-035": "outside diff",
     "FL-036": "outside diff",
