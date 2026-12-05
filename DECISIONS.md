@@ -1637,3 +1637,5 @@ The shared resolver accepts this home store explicitly. The Palace curator retai
 ## M8MS4 — Read the evidence for a turn [P1.5]
 
 SD-175 and A-057. Contract 0.1.118 reads stored transcripts, frozen injection scores and review origins by principal. Match a turn to a batch by the recorded host turn, delivered block or Harness gate event. Keep older unlinked batches individually readable even when two prompts have identical text.
+
+Contract 0.1.119 returns a null score for ungraded feedback and a null delivery flag when the capture does not name the batch. A historical correction to a gate veto records the person's judgment in revision history and preserves the original exclusion. [A-036, ADR-018]

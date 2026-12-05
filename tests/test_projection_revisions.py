@@ -69,6 +69,8 @@ async def test_graph_revision_has_the_same_scope_as_its_body(memory_client, memo
     await _insert_graph_fixture(memory_session_factory)
     for r in (empty, peer):
         assert r.json()["nodes"] == []
+    assert len((await graph(memory_client)).json()["nodes"]) == 2
+    assert (await graph(memory_client, ids=[])).json()["nodes"] == []
     unchanged(await graph(memory_client, empty.headers[HEADER], ids=[]))
     unchanged(await graph(memory_client, peer.headers[HEADER], principal="peer"))
     assert (await graph(memory_client, principal=None)).status_code == 422
