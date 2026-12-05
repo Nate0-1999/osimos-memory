@@ -64,6 +64,7 @@ class FeedbackCommand:
     memory_id: UUID
     signal: FeedbackSignal
     principal_id: str | None = None
+    historical: bool = False
 
 
 class DecisionServiceError(RuntimeError):
@@ -369,7 +370,7 @@ class DecisionService:
                 await _lock_injection(session, command.injection_id)
                 event = await _load_feedback_event_for_update(session, command)
                 if event is None:
-                    if command.signal != "mid_thread_added":
+                    if command.signal == "cited":
                         raise InjectionNotFoundError(
                             f"injection {command.injection_id} has no memory {command.memory_id}"
                         )
@@ -388,7 +389,7 @@ class DecisionService:
                             "The injection belongs to a different principal."
                         )
                     if embedded is None:
-                        await _ungraded_add(session, command, source)
+                        await _ungraded_feedback(session, command, source)
                     else:
                         await self._prepare.record_missed_member(
                             session,
@@ -403,6 +404,14 @@ class DecisionService:
                         "The injection belongs to a different principal."
                     )
                 current_outcome = event["outcome"]
+                if (
+                    command.historical
+                    and (current_outcome or "").startswith("removed:")
+                    and command.signal != "cited"
+                ):
+                    # The viewer can disagree with a gate veto without restoring the excluded head.
+                    await _ungraded_feedback(session, command, event, veto=True)
+                    return FeedbackResponse(ok=True)
                 if current_outcome == command.signal:
                     return FeedbackResponse(ok=True)
                 allowed = (
@@ -410,13 +419,22 @@ class DecisionService:
                         command.signal == "mid_thread_added"
                         and (
                             current_outcome in {"mid_thread_removed", "auto_exited", "budget_cut"}
-                            or (current_outcome is None and event["shown_as"] == "near_miss")
+                            or (
+                                current_outcome is None
+                                and event["shown_as"] in {"near_miss", "budget_cut"}
+                            )
                         )
                     )
                     or (
                         command.signal == "mid_thread_removed"
-                        and current_outcome
-                        in {"kept", "added_back", "auto_entered", "mid_thread_added", "cited"}
+                        and (
+                            current_outcome
+                            in {"kept", "added_back", "auto_entered", "mid_thread_added", "cited"}
+                            or (
+                                current_outcome is None
+                                and event["shown_as"] in {"injected", "pinned"}
+                            )
+                        )
                     )
                     or (
                         command.signal == "cited"
@@ -432,14 +450,20 @@ class DecisionService:
                 return FeedbackResponse(ok=True)
 
 
-def _ungraded_reason(injection_id: UUID) -> str:
-    return f"Should have been injected · {injection_id} · ungraded (turn context unavailable)"
+def ungraded_reason(injection_id: UUID, signal: str, veto: bool = False) -> str:
+    label = (
+        "Should have been injected"
+        if signal == "mid_thread_added"
+        else "Shouldn't have been injected"
+    )
+    detail = "gate veto retained" if veto else "turn context unavailable"
+    return f"{label} · {injection_id} · ungraded ({detail})"
 
 
 def _ungraded_members(injection_id: UUID):
     return select(MemoryRevision.memory_id).where(
         MemoryRevision.editor == "system:feedback",
-        MemoryRevision.reason == _ungraded_reason(injection_id),
+        MemoryRevision.reason == ungraded_reason(injection_id, "mid_thread_added"),
     )
 
 
@@ -455,17 +479,44 @@ async def _active_add_head(
     return head
 
 
-async def _ungraded_add(
-    session: AsyncSession, command: FeedbackCommand, source: Mapping[str, Any]
+async def _ungraded_feedback(
+    session: AsyncSession,
+    command: FeedbackCommand,
+    source: Mapping[str, Any],
+    *,
+    veto: bool = False,
 ) -> None:
-    """Keep the human mark in revision history when a batch has no replay context."""
-    head = await _active_add_head(session, command.memory_id, source["principal_id"])
-    if await session.scalar(
-        _ungraded_members(command.injection_id)
-        .where(MemoryRevision.memory_id == command.memory_id)
+    """Record a historical judgment independently of training and the original gate veto."""
+    reason = ungraded_reason(command.injection_id, command.signal, veto)
+    previous = await session.scalar(
+        select(MemoryRevision.reason)
+        .where(
+            MemoryRevision.memory_id == command.memory_id,
+            MemoryRevision.editor == "system:feedback",
+            MemoryRevision.reason.in_(
+                [
+                    ungraded_reason(command.injection_id, signal, veto)
+                    for signal in ("mid_thread_added", "mid_thread_removed")
+                ]
+            ),
+        )
+        .order_by(MemoryRevision.revision.desc())
         .limit(1)
-    ):
+    )
+    if previous == reason:
         return
+    if previous is None and command.signal == "mid_thread_removed" and not veto:
+        raise InjectionNotFoundError(
+            f"injection {command.injection_id} has no memory {command.memory_id}"
+        )
+    heads = await _load_heads_for_update(session, {command.memory_id})
+    head = heads.get(command.memory_id)
+    if (
+        not head
+        or head["principal_id"] != source["principal_id"]
+        or (not veto and command.signal == "mid_thread_added" and head["status"] != "active")
+    ):
+        raise InvalidCommitChoicesError("The memory is unavailable for this correction.")
     await cas_update_memory_unit(
         session,
         CasUpdate(
@@ -474,8 +525,15 @@ async def _ungraded_add(
             rev_uid=mint_ulid(),
             editor="system:feedback",
             origin_machine_id=source["machine_id"],
-            reason=_ungraded_reason(command.injection_id),
-            changes=MemoryUnitChanges(stats=_increment_stat(head["stats"], "ungraded_adds")),
+            reason=reason,
+            changes=MemoryUnitChanges(
+                stats=_increment_stat(
+                    head["stats"],
+                    "ungraded_adds"
+                    if command.signal == "mid_thread_added"
+                    else "ungraded_removals",
+                )
+            ),
         ),
     )
 
@@ -483,7 +541,7 @@ async def _ungraded_add(
 async def _apply_feedback(
     session: AsyncSession, event: Mapping[str, Any], signal: FeedbackSignal
 ) -> None:
-    if event["outcome"] == "budget_cut" and signal == "mid_thread_added":
+    if event["shown_as"] == "budget_cut" and signal == "mid_thread_added":
         # This member was scored on the turn. Keep the budget evidence and
         # record the human decision against that same frozen score.
         await _active_add_head(session, _event_uuid(event, "memory_id"), event["principal_id"])

@@ -1933,6 +1933,11 @@
       "FeedbackRequest": {
         "additionalProperties": false,
         "properties": {
+          "historical": {
+            "default": false,
+            "title": "Historical",
+            "type": "boolean"
+          },
           "injection_id": {
             "format": "uuid",
             "title": "Injection Id",
@@ -7704,8 +7709,15 @@
             "title": "Outcome"
           },
           "score": {
-            "title": "Score",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           },
           "shown_as": {
             "title": "Shown As",

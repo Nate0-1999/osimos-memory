@@ -92,6 +92,24 @@ def test_resumed_block_and_late_stop_use_the_delivered_batch(tmp_path, monkeypat
     finally:
         hook.db.close()
     assert [b["injection_id"] for path, b in requests if path.endswith("/answer")] == ["original"]
+    prepares = [b for path, b in requests if path.endswith("/prepare")]
+    assert [(b["external_session_id"], b["host_turn_id"], b["thread_id"]) for b in prepares] == [
+        ("s", "1", hook.thread),
+        ("s", "2", hook.thread),
+    ]
+    messages = [
+        json.loads(r["journal_line"])
+        for path, b in requests
+        if path.endswith("/transcripts")
+        for r in b["records"]
+        if "message" in json.loads(r["journal_line"])
+    ]
+    assert any(
+        r["turn_id"] == "1"
+        and r["message"]["role"] == "assistant"
+        and r["injection_sources"] == {"original": ["member"]}
+        for r in messages
+    )
 
 
 def test_offline_compaction_replays_the_exact_transcript_and_one_notice(tmp_path, monkeypatch):

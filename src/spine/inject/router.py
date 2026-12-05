@@ -176,6 +176,7 @@ class FeedbackRequest(ContractRequest):
     memory_id: UUID
     signal: Literal["mid_thread_removed", "mid_thread_added", "cited"]
     principal_id: str | None = None
+    historical: bool = False
 
 
 @router.post(
@@ -319,6 +320,7 @@ async def feedback(
                 memory_id=body.memory_id,
                 signal=body.signal,
                 principal_id=body.principal_id,
+                historical=body.historical,
             )
         )
         _learner_worker(request).notify()

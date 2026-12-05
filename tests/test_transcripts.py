@@ -58,14 +58,19 @@ async def test_conversation_view_reads_transcript_only_turn_for_one_principal(me
 @pytest.mark.asyncio
 async def test_empty_prepare_is_linked_to_the_recorded_turn(memory_client, embedding_provider):
     """A-057 / SD-175: an empty selection stays distinct from a turn that had no prepare."""
-    thread = UUID(int=5741)
+    from spine.ids import conversation_id
+
+    thread = conversation_id("owner", "codex", "river-session")
     prompt = "Where is the river?"
     embedding_provider.set(prompt, basis_vector(0))
     prepared = await memory_client.post(
         "/v1/inject/prepare",
         json={
             "thread_id": str(thread),
-            "agent_id": "osimos",
+            "agent_id": "codex",
+            "external_session_id": "river-session",
+            "host_turn_id": "one",
+            "project_key": "/tmp/repo",
             "machine_id": "desktop",
             "principal_id": "owner",
             "model_context_tokens": 1000,
@@ -74,6 +79,22 @@ async def test_empty_prepare_is_linked_to_the_recorded_turn(memory_client, embed
     )
     assert prepared.is_success
     batch = prepared.json()["injection_id"]
+    (listing,) = (
+        await memory_client.get("/v1/conversations", params={"principal_id": "owner"})
+    ).json()
+    assert (
+        listing["session_id"],
+        listing["host"],
+        listing["project"],
+        listing["first_prompt"],
+    ) == ("river-session", "codex", "/tmp/repo", prompt)
+    (receipt_turn,) = (
+        await memory_client.get(
+            f"/v1/conversations/{thread}/turns", params={"principal_id": "owner"}
+        )
+    ).json()
+    assert receipt_turn["turn_id"] == "one" and receipt_turn["timestamp"]
+    assert receipt_turn["prompt"] == prompt
     records = []
     for sequence, message in enumerate(
         (
@@ -183,3 +204,58 @@ async def test_validation_and_database_both_defend_immutability(
                         "WHERE principal_id = 'owner'"
                     )
                 )
+
+
+@pytest.mark.asyncio
+async def test_catalog_recovers_only_external_jobs(memory_client, memory_session_factory):
+    """A-057 and SD-175 recover old hook names without inventing another Harness thread."""
+    from spine.db.models import ConversationExtractionJob
+    from spine.ids import conversation_id
+
+    async with memory_session_factory.begin() as session:
+        for host in ("harness", "codex"):
+            session.add(
+                ConversationExtractionJob(
+                    principal_id="owner", host=host, thread="old", scope="session", tail="end"
+                )
+            )
+    rows = (await memory_client.get("/v1/conversations", params={"principal_id": "owner"})).json()
+    assert [(row["host"], row["session_id"], row["thread_id"]) for row in rows] == [
+        ("codex", "old", str(conversation_id("owner", "codex", "old")))
+    ]
+
+
+@pytest.mark.asyncio
+async def test_catalog_uses_first_nonblank_prompt(memory_client):
+    """A-057 and SD-171 name a conversation by the first prompt the person can recognize."""
+    records = [
+        _record(UUID(int=5742), i, value)
+        for i, value in enumerate(("  ", "First question", "Later question"), 1)
+    ]
+    assert (
+        await memory_client.post(
+            "/v1/transcripts", json={"principal_id": "owner", "records": records}
+        )
+    ).is_success
+    (row,) = (await memory_client.get("/v1/conversations", params={"principal_id": "owner"})).json()
+    assert row["first_prompt"] == "First question"
+
+
+@pytest.mark.asyncio
+async def test_catalog_skips_queue_items_without_thread(memory_session_factory):
+    """A-057 requires that a missing queue birthplace cannot hide the rest of the catalog."""
+    from spine.transcripts.conversations import list_conversations
+
+    async with memory_session_factory.begin() as session:
+        await session.execute(
+            text(
+                "CREATE TEMP TABLE approval_queue_item ON COMMIT DROP AS "
+                "SELECT * FROM public.approval_queue_item WHERE false"
+            )
+        )
+        await session.execute(
+            text(
+                "INSERT INTO approval_queue_item(principal_id,birthplace) VALUES ('owner','thread')"
+            )
+        )
+        assert await list_conversations(session, "owner") == []

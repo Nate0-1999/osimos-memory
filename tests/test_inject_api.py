@@ -1461,10 +1461,25 @@ async def test_external_session_first_prepare_and_location(
         mode="autonomous",
         agent_id="editor",
         external_session_id="s1",
+        host_turn_id="native-1",
         project_key="/work/alpha",
         location_path="/work/alpha/src",
     )
     first = _assert_json(await memory_client.post("/v1/inject/prepare", json=body), 200)
+    (catalog,) = (
+        await memory_client.get("/v1/conversations", params={"principal_id": "owner"})
+    ).json()
+    assert (catalog["host"], catalog["session_id"], catalog["project"]) == (
+        "editor",
+        "s1",
+        "/work/alpha",
+    )
+    (recorded,) = (
+        await memory_client.get(
+            f"/v1/conversations/{thread.thread_id}/turns", params={"principal_id": "owner"}
+        )
+    ).json()
+    assert recorded["turn_id"] == "native-1"
     assert "alpha" in first["final_block"].lower()
     assert first["injected"][0]["features"]["loc"] == 1
     second = await memory_client.post(
