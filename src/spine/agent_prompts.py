@@ -25,6 +25,11 @@ MEMORY_PROMPTS = {
             "Extractor",
             "Extract facts and open questions",
             EXTRACTION_INSTRUCTION,
+            start="keep the things",
+            locked=(
+                "Shorten a single fact to at most 128 cl100k_base tokens by removing "
+                "repetition, keeping its meaning and qualifiers. ",
+            ),
             stop="Never write a secret",
             context=(
                 "Transcript, memory size and source IDs. Output: working_summary, "
