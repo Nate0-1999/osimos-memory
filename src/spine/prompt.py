@@ -68,19 +68,22 @@ class Prompt:
             value = " ".join([value.rstrip(), *(s.strip() for s in self.locked)])
         if self.extra_guidance:
             return value.rstrip() + "\n" + self.template
-        if before and original[:1].isspace() and not value[:1].isspace():
-            value = original[:1] + value
-        if after and original[-1:].isspace() and not value[-1:].isspace():
-            value += original[-1:]
+        # Callers can append a validation error or prepend a workflow outside this template.
+        passage = self.template[len(before) : len(self.template) - len(after)]
+        if passage[:1].isspace() and not value[:1].isspace():
+            value = passage[: len(passage) - len(passage.lstrip())] + value
+        if passage[-1:].isspace() and not value[-1:].isspace():
+            value += passage[len(passage.rstrip()) :]
         return before + value + after
 
     def describe(self, edits):
         before, original, after = self.parts()
         entry = edits.get(self.id)
-        value = entry["text"] if entry else original
         changes = []
         if entry:
-            saved, shipped = (re.findall(r"\s+|[^\s]+", s) for s in (value, original))
+            saved, shipped = (
+                re.findall(r"\s+|[^\s]+", s) for s in (self.render(edits), self.template)
+            )
             for tag, a, b, c, d in SequenceMatcher(None, saved, shipped).get_opcodes():
                 if tag in {"delete", "replace"}:
                     changes.append(["removed", "".join(saved[a:b])])

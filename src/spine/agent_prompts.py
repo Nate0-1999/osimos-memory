@@ -1,7 +1,7 @@
 """Memory's shipped prompts and its per-owner edits."""
 
 import json
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 
 from sqlalchemy import text
@@ -211,7 +211,13 @@ async def read_prompts(session, principal):
 
 @asynccontextmanager
 async def memory_prompt_run(session, principal):
-    token = _current.set(await read_prompts(session, principal))
+    with use_prompt_words(await read_prompts(session, principal)):
+        yield
+
+
+@contextmanager
+def use_prompt_words(edits):
+    token = _current.set(edits)
     try:
         yield
     finally:

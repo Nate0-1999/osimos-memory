@@ -11,7 +11,7 @@ from uuid import uuid4, uuid5
 from pydantic import ValidationError
 from sqlalchemy import select, text
 
-from spine.agent_prompts import edited_prompt_hint, memory_prompt_run, memory_wording
+from spine.agent_prompts import edited_prompt_hint, memory_wording, read_prompts, use_prompt_words
 from spine.curation.provider import MemoryModelError, NoModelEndpoint, _strip_fence
 from spine.db.models import TranscriptRecord
 from spine.extraction.contracts import ConversationExtraction, ConversationResult, SegmentMessage
@@ -189,11 +189,7 @@ class ConversationExtractor:
             else:
                 prepared = claim.prepared
                 if prepared is None:
-                    async with (
-                        self.sessions() as session,
-                        memory_prompt_run(session, body.principal_id),
-                    ):
-                        prepared = await self.prepare(body)
+                    prepared = await self.prepare(body)
                     await self.save(key, "prepared", prepared)
                 result = await self.deliver(body, prepared)
             await self.save(key, "result", result.model_dump(mode="json"))
@@ -249,6 +245,12 @@ class ConversationExtractor:
         return result.model_copy(update={"already_extracted": True, "cards": cards})
 
     async def prepare(self, body):
+        async with self.sessions() as session:
+            edits = await read_prompts(session, body.principal_id)
+        with use_prompt_words(edits):
+            return await self._prepare(body)
+
+    async def _prepare(self, body):
         run = mint_ulid()
         machine = body.machine_id or body.host
         model = await self.provider.resolve_model(body.principal_id, run)
@@ -314,12 +316,9 @@ class ConversationExtractor:
             if body.reason == "compaction":
                 async with self.sessions() as session:
                     learned = (await compaction_snapshot(session, body.principal_id))["active"]
-                if learned and not (
-                    learned["id"] == "baseline" or learned["id"].startswith("manual-")
-                ):
-                    policy = dict(learned)
-                elif body.fallback_instructions:
-                    policy["instructions"] = body.fallback_instructions
+                policy.update(learned or {})
+                if policy["id"] == "baseline" or policy["id"].startswith("manual-"):
+                    policy["instructions"] = body.fallback_instructions or COMPACTION_SUMMARY_PROMPT
                 if body.instructions and (
                     body.manual_instructions or body.instructions != COMPACTION_SUMMARY_PROMPT
                 ):
