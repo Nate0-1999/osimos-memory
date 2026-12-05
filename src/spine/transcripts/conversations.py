@@ -122,17 +122,38 @@ async def conversation_turns(session, principal, thread_id):
     turns: dict[str, ConversationTurn] = {}
     sources = defaultdict(dict)
     messages = {}
+    runs = {}
+    gate_turns = {}
+    last_post = {}
     current = None
     for line in lines:
         row = json.loads(line)
+        event = row.get("event") or {}
+        if isinstance(event, dict) and isinstance(payload := event.get("payload"), dict):
+            if (
+                event.get("type") == "run.started"
+                and payload.get("run_id")
+                and payload.get("prompt_id")
+            ):
+                runs[payload["run_id"]] = payload["prompt_id"]
+            elif (
+                event.get("type") == "gate.open"
+                and payload.get("injection_id")
+                and payload.get("run_id") in runs
+            ):
+                gate_turns[payload["injection_id"]] = runs[payload["run_id"]]
         msg = row.get("message")
         if not isinstance(msg, dict) or msg.get("role") not in {"assistant", "user"}:
             continue
-        mid = msg.get("message_id") or str(len(messages))
+        mid = str(msg.get("message_id") or len(messages))
         key = (
             row.get("turn_id")
             or messages.get(mid)
-            or (mid if msg["role"] == "user" else current or mid)
+            or (
+                mid
+                if msg["role"] == "user"
+                else messages.get(msg.get("parentId")) or current or mid
+            )
         )
         messages[mid] = current = key
         turn = turns.setdefault(key, ConversationTurn(turn_id=key, timestamp=row["captured_at"]))
@@ -141,9 +162,15 @@ async def conversation_turns(session, principal, thread_id):
             if msg["role"] == "user" and not turn.prompt:
                 turn.prompt = content
             elif msg["role"] == "assistant":
-                turn.answer = content
-        if "injection_sources" in row:
-            sources[key].update(row["injection_sources"] or {})
+                post, _, part = mid.rpartition(":")
+                if row.get("host") and part.isdecimal() and last_post.get(key) == post:
+                    turn.answer += "\n" + content
+                else:
+                    turn.answer = content
+                last_post[key] = post if part.isdecimal() else mid
+        refs = row.get("injection_sources", msg.get("injection_sources"))
+        if isinstance(refs, dict):
+            sources[key].update(refs)
 
     events = (
         await session.scalars(
@@ -212,8 +239,13 @@ async def conversation_turns(session, principal, thread_id):
             receipt.get("ts"),
             TurnInjection(injection_id=uid),
         )
+    linked_turns = defaultdict(list)
+    for key, refs in sources.items():
+        for batch in refs:
+            linked_turns[batch].append(key)
     for batch, (native, prompt, stamp, injection) in batches.items():
-        linked = [key for key, refs in sources.items() if batch in refs]
+        linked = linked_turns[batch]
+        native = native or gate_turns.get(batch)
         if native and native not in linked:
             linked.append(native)
         for key in linked or [batch]:

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
+from conftest import basis_vector
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -52,6 +53,61 @@ async def test_conversation_view_reads_transcript_only_turn_for_one_principal(me
     assert turn["answer"] == "Beside the trail."
     assert turn["injections"] == []
     assert (await memory_client.get(path, params={"principal_id": "other"})).json() == []
+
+
+@pytest.mark.asyncio
+async def test_empty_prepare_is_linked_to_the_recorded_turn(memory_client, embedding_provider):
+    """A-057 / SD-175: an empty selection stays distinct from a turn that had no prepare."""
+    thread = UUID(int=5741)
+    prompt = "Where is the river?"
+    embedding_provider.set(prompt, basis_vector(0))
+    prepared = await memory_client.post(
+        "/v1/inject/prepare",
+        json={
+            "thread_id": str(thread),
+            "agent_id": "osimos",
+            "machine_id": "desktop",
+            "principal_id": "owner",
+            "model_context_tokens": 1000,
+            "prompt": prompt,
+        },
+    )
+    assert prepared.is_success
+    batch = prepared.json()["injection_id"]
+    records = []
+    for sequence, message in enumerate(
+        (
+            {"message_id": "one", "role": "user", "content": prompt},
+            {"message_id": "two", "role": "user", "content": prompt},
+            {
+                "message_id": "answer",
+                "parentId": "one",
+                "role": "assistant",
+                "content": "At the trail.",
+                "injection_sources": {batch: []},
+            },
+        ),
+        1,
+    ):
+        record = _record(thread, sequence)
+        row = json.loads(record["journal_line"])
+        row["message"] = message
+        record["journal_line"] = json.dumps(row)
+        record["sha256"] = hashlib.sha256(record["journal_line"].encode()).hexdigest()
+        records.append(record)
+    assert (
+        await memory_client.post(
+            "/v1/transcripts", json={"principal_id": "owner", "records": records}
+        )
+    ).is_success
+    first, second = (
+        await memory_client.get(
+            f"/v1/conversations/{thread}/turns", params={"principal_id": "owner"}
+        )
+    ).json()
+    assert first["answer"] == "At the trail."
+    assert first["injections"] == [{"injection_id": batch, "cards": []}]
+    assert second["injections"] == []
 
 
 @pytest.mark.asyncio
