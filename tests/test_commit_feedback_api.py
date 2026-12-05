@@ -1393,12 +1393,13 @@ async def test_empty_batch_add_is_visible_once_without_a_grade(
     from test_queue_api import extraction
 
     prompt = "An empty garden"
+    thread = uuid4()
     embedding_provider.set(prompt, basis_vector(0))
     prepared = _assert_json(
         await memory_client.post(
             "/v1/inject/prepare",
             json={
-                "thread_id": str(uuid4()),
+                "thread_id": str(thread),
                 "agent_id": "host",
                 "machine_id": "laptop",
                 "principal_id": "owner",
@@ -1443,6 +1444,17 @@ async def test_empty_batch_add_is_visible_once_without_a_grade(
             and prepared["injection_id"] in reasons[0]
             and "ungraded" in reasons[0]
         )
+    for signal in ("mid_thread_added", "mid_thread_removed", "mid_thread_added"):
+        _assert_json(
+            await memory_client.post("/v1/feedback", json={**request, "signal": signal}), 200
+        )
+        (turn,) = (
+            await memory_client.get(
+                f"/v1/conversations/{thread}/turns", params={"principal_id": "owner"}
+            )
+        ).json()
+        (card,) = turn["injections"][0]["cards"]
+        assert (card["label"], card["score"], card["outcome"]) == ("Later", None, signal)
 
 
 @pytest.mark.asyncio
@@ -1811,6 +1823,11 @@ async def test_answer_membership_includes_only_this_turns_marks(
     assert _assert_json(await memory_client.post("/v1/inject/answer", json=answer), 200) == {
         "cited_memory_ids": []
     }
+    mark = {"injection_id": batch, "principal_id": "owner", "memory_id": str(member)}
+    for signal, expected in [("mid_thread_removed", 422), ("mid_thread_added", 200)]:
+        _assert_json(await memory_client.post("/v1/feedback", json={**mark, "signal": signal}), 200)
+        response = await memory_client.post("/v1/inject/answer", json=answer)
+        assert response.status_code == expected
     answer["memory_ids"].append(str(uuid4()))
     _assert_problem(
         await memory_client.post("/v1/inject/answer", json=answer), 422, "POST /v1/inject/answer"
@@ -1883,6 +1900,42 @@ async def test_successful_answer_wakes_learner(
         200,
     )
     notify.assert_called_once_with()
+
+
+async def test_removing_absent_member_of_replayable_turn_never_scores_an_add(
+    memory_client, memory_session_factory, embedding_provider
+):
+    """A-036: a removal cannot supply a positive training example on a replayable turn."""
+    await _insert_memory(
+        memory_session_factory, memory_id=uuid4(), label="First", body="First fact"
+    )
+    batch = await _prepare_turn(memory_client, embedding_provider)
+    missed = uuid4()
+    await _insert_memory(memory_session_factory, memory_id=missed, label="Later", body="Later fact")
+    mark = {
+        "injection_id": batch,
+        "memory_id": str(missed),
+        "principal_id": "owner",
+        "historical": True,
+    }
+    event = select(InjectionEvent.outcome).where(
+        InjectionEvent.injection_id == UUID(batch), InjectionEvent.memory_id == missed
+    )
+    embedding_provider.calls.clear()
+    _assert_problem(
+        await memory_client.post("/v1/feedback", json={**mark, "signal": "mid_thread_removed"}),
+        404,
+        "POST /v1/feedback",
+    )
+    assert not embedding_provider.calls
+    async with memory_session_factory() as session:
+        assert (await session.scalars(event)).all() == []
+    _assert_json(
+        await memory_client.post("/v1/feedback", json={**mark, "signal": "mid_thread_added"}), 200
+    )
+    assert embedding_provider.calls
+    async with memory_session_factory() as session:
+        assert (await session.scalars(event)).all() == ["mid_thread_added"]
 
 
 async def test_missed_member_embeds_outside_batch_locks(
@@ -1969,3 +2022,189 @@ async def test_historical_blank_prompt_marks_without_embedding(
         assert not await session.scalar(
             select(InjectionEvent.id).where(InjectionEvent.memory_id == missed)
         )
+
+
+@pytest.mark.parametrize(
+    "band,signal",
+    [
+        ("injected", "mid_thread_removed"),
+        ("pinned", "mid_thread_removed"),
+        ("budget_cut", "mid_thread_added"),
+    ],
+)
+async def test_pending_selection_accepts_viewer_correction(
+    memory_client, memory_session_factory, band, signal
+):
+    """A-036 and SD-175 allow feedback on a scored card before an answer arrives."""
+    batch, member = uuid4(), uuid4()
+    await _insert_memory(memory_session_factory, memory_id=member, label="River", body="Blue")
+    await _insert_event(
+        memory_session_factory,
+        injection_id=batch,
+        memory_id=member,
+        rank=1,
+        shown_as=band,
+        event_seed=100,
+        label="River",
+        body="Blue",
+    )
+    for _ in range(2):
+        response = await memory_client.post(
+            "/v1/feedback",
+            json=dict(
+                principal_id="owner", injection_id=str(batch), memory_id=str(member), signal=signal
+            ),
+        )
+        assert response.status_code == 200, response.text
+    async with memory_session_factory() as session:
+        original = await session.scalar(
+            select(InjectionEvent).where(InjectionEvent.shown_as == band)
+        )
+        thread = original.thread_id
+        if band == "budget_cut":
+            assert original.outcome is None
+    (turn,) = (
+        await memory_client.get(
+            f"/v1/conversations/{thread}/turns", params={"principal_id": "owner"}
+        )
+    ).json()
+    (card,) = turn["injections"][0]["cards"]
+    assert (card["shown_as"], card["outcome"], card["score"]) == (band, signal, pytest.approx(0.69))
+    contributions = card["contributions"]
+    assert float(contributions["sem"]) > 0 and float(contributions["kw"]) == 0
+    assert sum(float(v) for v in contributions.values() if v is not None) == pytest.approx(
+        card["score"]
+    )
+    assert card["body"] == "Blue"
+
+
+@pytest.mark.parametrize(
+    "source_case,expected",
+    [("unknown", None), ("different", None), ("excluded", False), ("included", True)],
+)
+async def test_turn_delivery_requires_evidence_for_that_batch(
+    memory_client, memory_session_factory, source_case, expected
+):
+    """A-036 keeps a citation and its actual delivery receipt independent across batches."""
+    import hashlib
+    import json
+
+    from test_transcripts import _record
+
+    batch, member = uuid4(), uuid4()
+    await _insert_event(
+        memory_session_factory,
+        injection_id=batch,
+        memory_id=member,
+        rank=1,
+        shown_as="injected",
+        event_seed=111,
+        label="River",
+        body="Blue",
+        outcome="cited",
+    )
+    async with memory_session_factory.begin() as session:
+        event = await session.scalar(select(InjectionEvent))
+        event.host_turn_id = "native"
+        thread = event.thread_id
+    rec = _record(thread, 1, "River?")
+    line = json.loads(rec["journal_line"])
+    line.update(
+        turn_id="native",
+        injection_sources={
+            "unknown": {},
+            "different": {str(uuid4()): []},
+            "excluded": {str(batch): []},
+            "included": {str(batch): [str(member)]},
+        }[source_case],
+    )
+    rec["journal_line"] = json.dumps(line)
+    rec["sha256"] = hashlib.sha256(rec["journal_line"].encode()).hexdigest()
+    assert (
+        await memory_client.post(
+            "/v1/transcripts", json={"principal_id": "owner", "records": [rec]}
+        )
+    ).is_success
+    (turn,) = (
+        await memory_client.get(
+            f"/v1/conversations/{thread}/turns", params={"principal_id": "owner"}
+        )
+    ).json()
+    (card,) = turn["injections"][0]["cards"]
+    assert card["outcome"] == "cited" and card["delivered"] is expected
+
+
+async def test_historical_feedback_leaves_gate_veto_in_force(memory_client, memory_session_factory):
+    """ADR-018 and A-036 allow reviewing a vetoed turn without reviving its excluded memory."""
+    batch, member = uuid4(), uuid4()
+    await _insert_memory(memory_session_factory, memory_id=member, label="Old note", body="Blue")
+    await _insert_event(
+        memory_session_factory,
+        injection_id=batch,
+        memory_id=member,
+        rank=1,
+        shown_as="injected",
+        outcome="removed:never",
+        event_seed=121,
+        label="Old note",
+        body="Blue",
+    )
+    for signal in ("mid_thread_added", "mid_thread_removed"):
+        request = dict(
+            principal_id="owner",
+            injection_id=str(batch),
+            memory_id=str(member),
+            signal=signal,
+            historical=True,
+        )
+        for _ in range(2):
+            response = await memory_client.post("/v1/feedback", json=request)
+            assert response.is_success, response.text
+        async with memory_session_factory() as session:
+            original = await session.scalar(select(InjectionEvent))
+            assert original.outcome == "removed:never"
+            thread = original.thread_id
+        (turn,) = (
+            await memory_client.get(
+                f"/v1/conversations/{thread}/turns", params={"principal_id": "owner"}
+            )
+        ).json()
+        (card,) = turn["injections"][0]["cards"]
+        assert card["outcome"] == signal and card["score"] == pytest.approx(0.69)
+
+
+async def test_empty_receipt_preserves_later_scored_feedback(
+    memory_client, memory_session_factory, embedding_provider
+):
+    """A-036 links a later scored correction to the turn named by its empty prepare."""
+    batch = UUID(await _prepare_turn(memory_client, embedding_provider))
+    member = uuid4()
+    await _insert_event(
+        memory_session_factory,
+        injection_id=batch,
+        memory_id=member,
+        rank=1,
+        shown_as="near_miss",
+        outcome="mid_thread_added",
+        event_seed=122,
+        label="River",
+        body="Stored",
+    )
+    from spine.db.models import ExtractionReceipt
+
+    async with memory_session_factory.begin() as session:
+        receipt = await session.scalar(
+            select(ExtractionReceipt).where(ExtractionReceipt.candidate_id == batch)
+        )
+        thread = UUID(receipt.result["thread_id"])
+        receipt.result = {**receipt.result, "host_turn_id": "outside-turn"}
+        event = await session.scalar(select(InjectionEvent))
+        event.thread_id = thread
+    (turn,) = (
+        await memory_client.get(
+            f"/v1/conversations/{thread}/turns", params={"principal_id": "owner"}
+        )
+    ).json()
+    assert turn["turn_id"] == "outside-turn" and turn["prompt"] == "remember the garden"
+    (card,) = turn["injections"][0]["cards"]
+    assert (card["outcome"], card["score"]) == ("mid_thread_added", pytest.approx(0.69))

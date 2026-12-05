@@ -78,6 +78,7 @@ class PrepareRequest(ContractRequest):
     thread_id: UUID
     agent_id: str
     external_session_id: str | None = None
+    host_turn_id: str | None = None
     machine_id: str
     principal_id: str
     project_key: str | None = None
@@ -175,6 +176,7 @@ class FeedbackRequest(ContractRequest):
     memory_id: UUID
     signal: Literal["mid_thread_removed", "mid_thread_added", "cited"]
     principal_id: str | None = None
+    historical: bool = False
 
 
 @router.post(
@@ -210,6 +212,7 @@ async def prepare(
                 thread_id=body.thread_id,
                 agent_id=body.agent_id,
                 external_session_id=body.external_session_id,
+                host_turn_id=body.host_turn_id,
                 machine_id=body.machine_id,
                 principal_id=body.principal_id,
                 project_key=body.project_key,
@@ -317,6 +320,7 @@ async def feedback(
                 memory_id=body.memory_id,
                 signal=body.signal,
                 principal_id=body.principal_id,
+                historical=body.historical,
             )
         )
         _learner_worker(request).notify()

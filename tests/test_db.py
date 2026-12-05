@@ -385,6 +385,7 @@ async def test_models_match_authoritative_c2_schema(
             "project_key",
             "snapshot_ts",
             "created_at",
+            "external_session_id",
         ),
         "injection_event": (
             "id",
@@ -407,6 +408,7 @@ async def test_models_match_authoritative_c2_schema(
             "actor_class",
             "outcome",
             "ts",
+            "host_turn_id",
         ),
         "injection_event_annotation": (
             "target_event_uid",
@@ -566,8 +568,8 @@ async def test_models_match_authoritative_c2_schema(
         "curator_verdict": set(),
         "curator_action": {"queue_item_uid"},
         "symphony_run_resolution": set(),
-        "thread": {"project_key", "snapshot_ts"},
-        "injection_event": {"project_key", "outcome"},
+        "thread": {"project_key", "snapshot_ts", "external_session_id"},
+        "injection_event": {"project_key", "outcome", "host_turn_id"},
         "injection_event_annotation": set(),
         "spend_event": {
             "cost_usd",
@@ -819,6 +821,8 @@ async def test_models_match_authoritative_c2_schema(
         "symphony_run_resolution.judged_context": "JSONB",
         "symphony_run_resolution.created_at": "TIMESTAMP WITH TIME ZONE",
         "thread.id": "UUID",
+        "thread.external_session_id": "TEXT",
+        "injection_event.host_turn_id": "TEXT",
         "thread.principal_id": "TEXT",
         "thread.agent_id": "TEXT",
         "thread.machine_id": "TEXT",

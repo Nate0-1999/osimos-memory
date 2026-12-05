@@ -1,6 +1,7 @@
 """Bearer-protected transcript resurrection routes."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
 
@@ -10,6 +11,12 @@ from spine.transcripts.contracts import (
     TranscriptAppendResult,
     TranscriptList,
     TranscriptStatus,
+)
+from spine.transcripts.conversations import (
+    Conversation,
+    ConversationTurn,
+    conversation_turns,
+    list_conversations,
 )
 from spine.transcripts.service import TranscriptConflict, TranscriptService
 
@@ -50,6 +57,18 @@ async def transcript_status(principal_id: Principal, request: Request) -> Transc
 
 def _service(request: Request) -> TranscriptService:
     return request.app.state.transcript_service
+
+
+@router.get("/v1/conversations", response_model=list[Conversation])
+async def conversations(principal_id: Principal, request: Request):
+    async with request.app.state.session_factory() as session:
+        return await list_conversations(session, principal_id)
+
+
+@router.get("/v1/conversations/{thread_id}/turns", response_model=list[ConversationTurn])
+async def turns(thread_id: UUID, principal_id: Principal, request: Request):
+    async with request.app.state.session_factory() as session:
+        return await conversation_turns(session, principal_id, thread_id)
 
 
 __all__ = ["router"]

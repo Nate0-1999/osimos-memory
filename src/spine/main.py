@@ -315,6 +315,7 @@ def create_app(
     app.state.m2k_service = m2k_service
     app.state.learner_worker = learner_worker
     app.state.transcript_service = transcript_service
+    app.state.session_factory = session_factory
     app.state.job_service = JobService(session_factory)
     app.add_middleware(
         StaticBearerAuthMiddleware,

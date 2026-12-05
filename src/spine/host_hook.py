@@ -134,6 +134,7 @@ class Hook:
                     thread_id=self.thread,
                     agent_id=self.host,
                     external_session_id=self.session,
+                    host_turn_id=turn,
                     principal_id=self.principal,
                     machine_id=self.machine,
                     project_key=str(project),

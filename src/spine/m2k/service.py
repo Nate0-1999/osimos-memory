@@ -457,7 +457,7 @@ class M2KService:
                 if view.status == "active"
             ]
         config_by_version = {row.version: row for row in configs}
-        candidates = _candidate_histories(events, config_by_version)
+        candidates = candidate_histories(events, config_by_version)
         proposals = [view for view in config_views if view.status == "proposed"]
         try:
             evidence = project_learning_evidence(
@@ -1253,7 +1253,7 @@ def _learner_run_view(row: LearnerRun) -> LearnerRunView:
     )
 
 
-def _candidate_histories(
+def candidate_histories(
     events: list[InjectionEvent],
     configs: Mapping[str, ScorerConfigRow],
 ) -> list[CandidateScoreHistory]:

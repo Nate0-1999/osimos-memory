@@ -740,6 +740,70 @@
         "title": "ContributionBreakdown",
         "type": "object"
       },
+      "Conversation": {
+        "properties": {
+          "first_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Prompt"
+          },
+          "host": {
+            "default": "harness",
+            "title": "Host",
+            "type": "string"
+          },
+          "last_activity": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "thread_id": {
+            "format": "uuid",
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thread_id"
+        ],
+        "title": "Conversation",
+        "type": "object"
+      },
       "ConversationExtraction": {
         "additionalProperties": false,
         "properties": {
@@ -966,6 +1030,49 @@
           "tail"
         ],
         "title": "ConversationResult",
+        "type": "object"
+      },
+      "ConversationTurn": {
+        "properties": {
+          "answer": {
+            "default": "",
+            "title": "Answer",
+            "type": "string"
+          },
+          "injections": {
+            "items": {
+              "$ref": "#/components/schemas/TurnInjection"
+            },
+            "title": "Injections",
+            "type": "array"
+          },
+          "prompt": {
+            "default": "",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "timestamp"
+        ],
+        "title": "ConversationTurn",
         "type": "object"
       },
       "CreateMemoryConflictResponse": {
@@ -1826,6 +1933,11 @@
       "FeedbackRequest": {
         "additionalProperties": false,
         "properties": {
+          "historical": {
+            "default": false,
+            "title": "Historical",
+            "type": "boolean"
+          },
           "injection_id": {
             "format": "uuid",
             "title": "Injection Id",
@@ -3170,6 +3282,17 @@
             ],
             "title": "External Session Id"
           },
+          "host_turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host Turn Id"
+          },
           "location_path": {
             "anyOf": [
               {
@@ -3972,6 +4095,17 @@
               }
             ],
             "title": "External Session Id"
+          },
+          "host_turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host Turn Id"
           },
           "location_path": {
             "anyOf": [
@@ -7523,6 +7657,106 @@
         "title": "TranscriptStatus",
         "type": "object"
       },
+      "TurnCard": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "contributions": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Contributions",
+            "type": "object"
+          },
+          "delivered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "memory_id": {
+            "format": "uuid",
+            "title": "Memory Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "shown_as": {
+            "title": "Shown As",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id",
+          "label",
+          "body",
+          "score",
+          "shown_as",
+          "outcome",
+          "contributions"
+        ],
+        "title": "TurnCard",
+        "type": "object"
+      },
+      "TurnInjection": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/TurnCard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "injection_id": {
+            "format": "uuid",
+            "title": "Injection Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "injection_id"
+        ],
+        "title": "TurnInjection",
+        "type": "object"
+      },
       "ULID": {
         "type": "string"
       },
@@ -9366,6 +9600,122 @@
         "summary": "Set Policy",
         "tags": [
           "conversation extraction"
+        ]
+      }
+    },
+    "/v1/conversations": {
+      "get": {
+        "operationId": "conversations_v1_conversations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "principal_id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "pattern": "^\\S(?:.*\\S)?$",
+              "title": "Principal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Conversation"
+                  },
+                  "title": "Response Conversations V1 Conversations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "StaticBearer": []
+          }
+        ],
+        "summary": "Conversations",
+        "tags": [
+          "transcripts"
+        ]
+      }
+    },
+    "/v1/conversations/{thread_id}/turns": {
+      "get": {
+        "operationId": "turns_v1_conversations__thread_id__turns_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "principal_id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "pattern": "^\\S(?:.*\\S)?$",
+              "title": "Principal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationTurn"
+                  },
+                  "title": "Response Turns V1 Conversations  Thread Id  Turns Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "StaticBearer": []
+          }
+        ],
+        "summary": "Turns",
+        "tags": [
+          "transcripts"
         ]
       }
     },
