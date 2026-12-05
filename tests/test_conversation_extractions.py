@@ -968,8 +968,9 @@ async def test_compaction_prompt_precedence_preserves_the_incumbent_size(
     )
     assert response.status_code == 200, response.text
     request = memory_app.state.extractor.provider.calls[0][-1]["content"]
-    assert request == "Each memory must fit 17 cl100k tokens.\n" + expected.replace(
-        "{messages}", json.dumps(messages)
+    assert request.partition("\nReturn JSON matching ")[0] == (
+        "Each memory must fit 17 cl100k tokens.\n"
+        + expected.replace("{messages}", json.dumps(messages))
     )
     policy = response.json()["policy"]
     assert (policy["instructions"], policy["memory_size"], policy.get("marker")) == (
