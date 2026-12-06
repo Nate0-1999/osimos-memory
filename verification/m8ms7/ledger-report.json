@@ -7,7 +7,7 @@
     {
       "repo": "spine",
       "base": "21820b430f8817caf5a9a44345020ea026315623",
-      "head": "2a5b2231a80737eec1777241ea17a119e07f2dbc"
+      "head": "7434066636ddf74fdb1e04e8212b4838f161f832"
     }
   ],
   "unmapped": {
@@ -23,10 +23,10 @@
     "spine/tests/prompt_defaults.json": "Regression coverage or prompt defaults for the relocated operations.",
     "spine/tests/test_api.py": "Regression coverage or prompt defaults for the relocated operations.",
     "spine/tests/test_remember_seed.py": "Regression coverage or prompt defaults for the relocated operations.",
-    "spine/verification/m8ms7/FL-114.png": "Fresh verification evidence for the packet. The ledger and hashes identify its walk.",
     "spine/verification/m8ms7/FL-005.png": "Fresh verification evidence for the packet. The ledger and hashes identify its walk.",
-    "spine/verification/m8ms7/ledger-report.json": "Fresh verification evidence for the packet. The ledger and hashes identify its walk.",
-    "spine/verification/m8ms7/SHA256SUMS": "Fresh verification evidence for the packet. The ledger and hashes identify its walk."
+    "spine/verification/m8ms7/FL-114.png": "Fresh verification evidence for the packet. The ledger and hashes identify its walk.",
+    "spine/verification/m8ms7/SHA256SUMS": "Fresh verification evidence for the packet. The ledger and hashes identify its walk.",
+    "spine/verification/m8ms7/ledger-report.json": "Fresh verification evidence for the packet. The ledger and hashes identify its walk."
   },
   "unmapped_instruction": "add a row or declare no feature impact (give a reason for each path)",
   "rows": {
