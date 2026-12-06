@@ -13,6 +13,7 @@ from spine.agent_prompts import edited_prompt_hint, memory_wording
 from spine.contracts import MemoryUnit
 from spine.curation.provider import MemoryModelError
 from spine.db.models import MemoryUnit as StoredMemory
+from spine.embeddings import EmbeddingProviderError
 from spine.extraction.facts import (
     REMEMBER_SPLIT_GUIDANCE,
     RememberDraft,
@@ -66,8 +67,7 @@ async def remember(extractor, body):
         try:
             result = await _draft_and_save(extractor, body, source, run)
         except FactBudgetExceeded as exc:
-            limit = "requests" if run.requests >= body.run_request_limit else "tokens"
-            result = RememberResult(False, str(exc), limit_reached=limit)
+            result = RememberResult(False, str(exc), limit_reached=exc.limit)
         result.usage = dict(
             requests=run.requests, input_tokens=run.input_tokens, output_tokens=run.output_tokens
         )
@@ -101,10 +101,11 @@ async def _draft_and_save(extractor, body, source, run):
         ):
             keywords = _normalize_keywords(draft.keywords)
             if keywords is None:
-                prompt = (
-                    memory_wording("remember.keywords")
-                    .replace("{keywords}", repr(draft.keywords))
-                    .replace("{body}", source)
+                slots = {"{keywords}": repr(draft.keywords), "{body}": source}
+                prompt = re.sub(
+                    r"\{(?:keywords|body)\}",
+                    lambda match: slots[match[0]],
+                    memory_wording("remember.keywords"),
                 )
                 retried = []
                 try:
@@ -137,19 +138,21 @@ async def _draft_and_save(extractor, body, source, run):
     )
     try:
         async with asyncio.timeout(timeout):
-            remaining = 2 - run.requests
-            if remaining < 1:
-                return RememberResult(False, REMEMBER_SPLIT_GUIDANCE)
+            ceiling = run.requests + 2
             try:
-                async with asyncio.timeout(timeout / remaining):
+                async with asyncio.timeout(timeout / 2):
                     split = await run.complete(
-                        "remember.divide", prompt, RememberSplitDraft, attempts=1, request_ceiling=2
+                        "remember.divide",
+                        prompt,
+                        RememberSplitDraft,
+                        attempts=1,
+                        request_ceiling=ceiling,
                     )
             except (TimeoutError, RepairFailed):
-                if run.requests >= 2:
+                if run.requests >= ceiling:
                     raise
                 split = None
-            if (split is None or not split.candidates) and run.requests < 2:
+            if (split is None or not split.candidates) and run.requests < ceiling:
                 retry = (
                     memory_wording("remember.retry")
                     .replace("{label_limit}", str(label_max))
@@ -157,7 +160,11 @@ async def _draft_and_save(extractor, body, source, run):
                     .replace("{body}", source)
                 )
                 split = await run.complete(
-                    "remember.divide", retry, RememberSplitDraft, attempts=1, request_ceiling=2
+                    "remember.divide",
+                    retry,
+                    RememberSplitDraft,
+                    attempts=1,
+                    request_ceiling=ceiling,
                 )
         if split is None or not split.candidates:
             raise RepairFailed
@@ -210,7 +217,8 @@ async def save_facts(extractor, body, source, children, *, thread_origin=None):
     )
     if len(children) == 1:
         child = children[0]
-        source_label = child.body.splitlines()[0][:64].strip()
+        limit = min(body.label_max, extractor.settings.label_max)
+        source_label = child.body.splitlines()[0][:limit].strip()
         for label in dict.fromkeys((child.label, source_label)):
             try:
                 outcome = await extractor.memory.create(
@@ -272,8 +280,17 @@ async def save_facts(extractor, body, source, children, *, thread_origin=None):
                     "/remember again with the remaining facts.",
                 )
             known.append(existing)
-        for existing in known:
-            result = await _reinforce(extractor, body, existing.memory_id, existing.body)
+        for index, existing in enumerate(known):
+            try:
+                result = await _reinforce(extractor, body, existing.memory_id, existing.body)
+            except EmbeddingProviderError:
+                if index == 0:
+                    raise
+                return RememberResult(
+                    False,
+                    "Some facts were reinforced before the embedding provider stopped. "
+                    "Check Memory before trying again.",
+                )
             if not result.ok:
                 return result
         return RememberResult(

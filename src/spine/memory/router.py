@@ -179,11 +179,12 @@ async def remember_fact(
     except MemoryValidationError as exc:
         return _unprocessable(request, str(exc))
     except EmbeddingProviderError:
-        return _provider_unavailable(request)
+        return _provider_unavailable(request, extensions={"remember_saved": False})
     except MemoryModelError as exc:
         return problem_response(
             status=503,
             title="Memory model unavailable",
+            extensions={"remember_saved": False},
             detail=str(exc),
             instance=request.url.path,
             endpoint="POST /v1/remember",
@@ -451,11 +452,12 @@ def _label_conflict(error: LabelConflictError) -> JSONResponse:
     return JSONResponse(status_code=409, content=conflict.model_dump(mode="json"))
 
 
-def _provider_unavailable(request: Request) -> ProblemJSONResponse:
+def _provider_unavailable(request: Request, *, extensions=None) -> ProblemJSONResponse:
     return problem_response(
         status=503,
         title="Service Unavailable",
         detail="The embedding provider could not complete the request.",
+        extensions=extensions,
         instance=request.url.path,
         endpoint=f"{request.method} {request.url.path}",
     )

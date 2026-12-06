@@ -26,7 +26,13 @@ class FactInput(ContractModel):
 
 
 class FactBudgetExceeded(MemoryModelError):
-    pass
+    def __init__(self, limit):
+        self.limit = limit
+        super().__init__(
+            "The memory draft reached its token budget."
+            if limit == "tokens"
+            else "The memory draft reached its model budget."
+        )
 
 
 @dataclass
@@ -80,11 +86,10 @@ class ModelRun:
                 )
 
     async def request(self, messages):
-        if (
-            self.requests >= self.body.run_request_limit
-            or self.tokens >= self.body.run_total_tokens_limit
-        ):
-            raise FactBudgetExceeded("The memory draft reached its model budget.")
+        if self.tokens >= self.body.run_total_tokens_limit:
+            raise FactBudgetExceeded("tokens")
+        if self.requests >= self.body.run_request_limit:
+            raise FactBudgetExceeded("requests")
         self.requests += 1
         content = await self.provider.complete(
             messages,
@@ -95,7 +100,7 @@ class ModelRun:
             job=self,
         )
         if self.tokens > self.body.run_total_tokens_limit:
-            raise FactBudgetExceeded("The memory draft reached its token budget.")
+            raise FactBudgetExceeded("tokens")
         return content
 
 

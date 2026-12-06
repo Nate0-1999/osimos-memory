@@ -65,24 +65,22 @@ async def seed_document(extractor, body):
                 duplicate_count=0,
             )
         async with fact_job(extractor, body, "extraction") as run:
-            draft = await run.complete(
-                "seed.split", f"Source: {name}\n\n{body.markdown}", SeedSplitDraft
-            )
-            for item in draft.candidates:
-                if not item.label.strip() or len(item.label.strip()) > min(
-                    body.label_max, extractor.settings.label_max
-                ):
-                    raise ValueError("seed splitter produced an invalid label")
-                if _normalize_keywords(item.keywords) is None:
-                    raise ValueError("seed splitter produced invalid keywords")
 
-            async def repair(prompt):
-                return (await run.complete("seed.split", prompt, SeedSplitDraft)).candidates
+            async def split(prompt):
+                draft = await run.complete("seed.split", prompt, SeedSplitDraft)
+                for item in draft.candidates:
+                    if not item.label.strip() or len(item.label.strip()) > min(
+                        body.label_max, extractor.settings.label_max
+                    ):
+                        raise ValueError("seed splitter produced an invalid label")
+                    if _normalize_keywords(item.keywords) is None:
+                        raise ValueError("seed splitter produced invalid keywords")
+                return draft.candidates
 
             checked = await checked_facts(
-                draft.candidates,
+                await split(f"Source: {name}\n\n{body.markdown}"),
                 min(body.memory_max_tokens, extractor.settings.memory_max_tokens),
-                repair,
+                split,
                 memory_wording("remember.repair"),
             )
             candidates = []
