@@ -7,12 +7,12 @@
     {
       "repo": "spine",
       "base": "2b12a5e27e429f65a79b2c26dfc75b98cfabcbed",
-      "head": "9583bc37c2a92f293fdf8c32dd0c0d0aef54ac5f"
+      "head": "aed8343184b58c19e768542af74b0f16f7c5b51b"
     }
   ],
   "unmapped": {
-    "spine/verification/m8ic2/installed-check.txt": "Installed-wheel evidence and packet coverage in report 407.",
     "spine/verification/m8ic2/SHA256SUMS": "Installed-wheel evidence and packet coverage in report 407.",
+    "spine/verification/m8ic2/installed-check.txt": "Installed-wheel evidence and packet coverage in report 407.",
     "spine/verification/m8ic2/ledger-report.json": "Installed-wheel evidence and packet coverage in report 407."
   },
   "unmapped_instruction": "add a row or declare no feature impact (give a reason for each path)",
