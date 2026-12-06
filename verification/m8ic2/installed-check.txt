@@ -6,3 +6,7 @@ Product rules: PASS
 osimos-memory installed-wheel smoke passed
 Wheel SHA-256 52c2d2e12e43b6f8af157b4cc39e56a9e2ff4177e916cdd23c30484a59f79665
 The paired browser walk opened a stored fact for review and continued the conversation after the user accepted it.
+
+Gate return 2
+586 passed, 2 skipped in 79.71s (0:01:19)
+The rebuilt Memory wheel matched its previous digest. The phone cleared the pending memory review, then denied a neighboring file edit.
