@@ -18,6 +18,7 @@ from spine.curation.contracts import (
     PalaceHealthReport,
 )
 from spine.curation.policy import CuratorPolicy, configured_model
+from spine.extraction.facts import RepairFailed
 from spine.ids import mint_ulid
 from spine.model_policy import (
     ModelPolicyResolver,
@@ -195,6 +196,7 @@ class OpenRouterBackgroundProvider:
         machine_id: str,
         principal_id: str,
         finding: HealthFinding | None = None,
+        job=None,
     ) -> str:
         role = "curator verdict" if finding else "extractor"
         try:
@@ -231,9 +233,13 @@ class OpenRouterBackgroundProvider:
             finding=finding,
             model=model,
             retry=retry,
+            job=job,
         )
         try:
-            content = payload["choices"][0]["message"]["content"]
+            choice = payload["choices"][0]
+            if job and choice.get("finish_reason") not in (None, "stop"):
+                raise RepairFailed("The model did not finish the draft.")
+            content = choice["message"]["content"]
             if not isinstance(content, str):
                 raise TypeError("content is not text")
         except (KeyError, IndexError, TypeError) as exc:
@@ -251,6 +257,7 @@ class OpenRouterBackgroundProvider:
         finding: HealthFinding | None,
         model: str,
         retry: dict[str, str],
+        job=None,
     ) -> None:
         data = payload if isinstance(payload, dict) else {}
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
@@ -270,7 +277,8 @@ class OpenRouterBackgroundProvider:
             cost_usd=cost,
             basis="measured" if cost is not None else "estimated",
             behavior="variable",
-            purpose="curation" if finding else "extraction",
+            purpose=job.purpose if job else ("curation" if finding else "extraction"),
+            thread_id=job.body.thread_id if job else None,
             principal_id=principal_id,
             machine_id=machine_id,
             origin_agent="maintenance" if finding else "extractor",
@@ -287,6 +295,11 @@ class OpenRouterBackgroundProvider:
             },
         )
         await self._spend_service.append([event])
+        if job is not None:
+            job.input_tokens += event.meta["prompt_tokens"] or 0
+            job.output_tokens += event.meta["completion_tokens"] or 0
+            if omitted := retry.get("omitted_parameter"):
+                job.omitted_parameters.add(omitted)
 
     def finish(self, principal_id: str, run_uid: str) -> None:
         self._run_models.pop((principal_id, run_uid), None)

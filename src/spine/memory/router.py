@@ -24,7 +24,9 @@ from spine.contracts import (
     SearchResponse,
     SimilarMemoryResponse,
 )
-from spine.embeddings import EmbeddingProviderError
+from spine.curation.provider import MemoryModelError
+from spine.embeddings import EmbeddingProviderError, embedding_thread
+from spine.memory.remember import RememberInput, RememberResult, remember, save_facts
 from spine.memory.service import (
     CreateMemoryCommand,
     DuplicateMemoryError,
@@ -133,6 +135,60 @@ class SearchRequest(ContractRequest):
     query: str
     k: Annotated[int, Field(strict=True, ge=1, le=50)] = 10
     project_key: str | None = None
+
+
+@router.post("/v1/remember", response_model=RememberResult, responses=EMBEDDING_RESPONSES)
+async def remember_fact(
+    body: RememberInput | CreateMemoryRequest | SplitMemoryRequest, request: Request
+):
+    try:
+        if isinstance(body, RememberInput):
+            return await remember(request.app.state.extractor, body)
+        # A-079: queued rows from the previous release already hold checked facts.
+        if body.editor != "user" or (isinstance(body, CreateMemoryRequest) and body.kind != "fact"):
+            return _unprocessable(request, "A prepared remember must be a user-authored fact.")
+        if isinstance(body, CreateMemoryRequest):
+            source = body.body
+            children = [
+                SplitMemoryChild(label=body.label, body=source, keywords=body.keywords or [])
+            ]
+        else:
+            source = body.source_body
+            children = [SplitMemoryChild(**item.model_dump()) for item in body.children]
+        origin = RememberInput(
+            text=source,
+            principal_id=body.principal_id,
+            machine_id=body.machine_id,
+            thread_id=body.origin_thread_id,
+            origin_path=body.origin_path,
+            origin_location=body.origin_location,
+            project_key=body.project_key,
+            force=getattr(body, "force", False),
+        )
+        token = embedding_thread.set(origin.thread_id)
+        try:
+            return await save_facts(
+                request.app.state.extractor,
+                origin,
+                source,
+                children,
+                thread_origin=body.thread_origin,
+            )
+        finally:
+            embedding_thread.reset(token)
+    except MemoryValidationError as exc:
+        return _unprocessable(request, str(exc))
+    except EmbeddingProviderError:
+        return _provider_unavailable(request, extensions={"remember_saved": False})
+    except MemoryModelError as exc:
+        return problem_response(
+            status=503,
+            title="Memory model unavailable",
+            extensions={"remember_saved": False},
+            detail=str(exc),
+            instance=request.url.path,
+            endpoint="POST /v1/remember",
+        )
 
 
 @router.post(
@@ -396,11 +452,12 @@ def _label_conflict(error: LabelConflictError) -> JSONResponse:
     return JSONResponse(status_code=409, content=conflict.model_dump(mode="json"))
 
 
-def _provider_unavailable(request: Request) -> ProblemJSONResponse:
+def _provider_unavailable(request: Request, *, extensions=None) -> ProblemJSONResponse:
     return problem_response(
         status=503,
         title="Service Unavailable",
         detail="The embedding provider could not complete the request.",
+        extensions=extensions,
         instance=request.url.path,
         endpoint=f"{request.method} {request.url.path}",
     )

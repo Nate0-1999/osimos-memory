@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     embed_dim: Literal[1536] = 1536
     memory_max_tokens: int = Field(default=128, gt=0)
     label_max: int = Field(default=64, gt=0)
+    remember_split_timeout_seconds: float = Field(default=180.0, gt=0, allow_inf_nan=False)
     extraction_idle_hours: float | None = Field(default=24.0, gt=0)
     chat_model: str = "openrouter:z-ai/glm-5.3-flash"
     chat_base_url: str = "https://openrouter.ai/api/v1"

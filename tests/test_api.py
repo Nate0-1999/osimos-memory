@@ -44,6 +44,7 @@ SPINE_ROUTES = {
     ("POST", "/v1/inject/answer"),
     ("POST", "/v1/feedback"),
     ("POST", "/v1/injection-event-annotations"),
+    ("POST", "/v1/remember"),
     ("POST", "/v1/memories"),
     ("POST", "/v1/memories/scores"),
     ("POST", "/v1/memories/projects"),
