@@ -6,8 +6,8 @@
   "diffs": [
     {
       "repo": "spine",
-      "base": "37db835df153cb15e5a4fdd559e0b88e68028432",
-      "head": "ec5f48aa21b2d785481da6fdf086af2c92236b08"
+      "base": "000663b520f701fdf1701e512664a213a8f41f0b",
+      "head": "ac0de449ffdb238b95898dd4f39e7277a0b1b4d0"
     }
   ],
   "unmapped": {
@@ -22,9 +22,9 @@
     "spine/src/spine/extraction/facts.py": "Keeps the original Memory import path and implementation backed by the canonical shared module.",
     "spine/src/spine/installation.py": "Keeps the original Memory import path and implementation backed by the canonical shared module.",
     "spine/src/spine/prompt.py": "Keeps the original Memory import path and implementation backed by the canonical shared module.",
-    "spine/verification/m8ms6/ledger-report.json": "Packet report, board or evidence for the standalone and reconnected wheel walks.",
+    "spine/verification/m8ms6/FL-154.png": "Packet report, board or evidence for the standalone and reconnected wheel walks.",
     "spine/verification/m8ms6/SHA256SUMS": "Packet report, board or evidence for the standalone and reconnected wheel walks.",
-    "spine/verification/m8ms6/FL-154.png": "Packet report, board or evidence for the standalone and reconnected wheel walks."
+    "spine/verification/m8ms6/ledger-report.json": "Packet report, board or evidence for the standalone and reconnected wheel walks."
   },
   "unmapped_instruction": "add a row or declare no feature impact (give a reason for each path)",
   "rows": {
