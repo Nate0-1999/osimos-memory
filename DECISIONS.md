@@ -1643,3 +1643,7 @@ Contract 0.1.119 returns a null score for ungraded feedback and a null delivery 
 ## M8MS5 — Keep prompt edits with the owner [P2]
 
 SD-176–178. Contract 0.1.120 exposes the Memory prompt defaults and owner edits. A pass reads one snapshot of the edits. Restoring a default appends a reset to the same history as a save.
+
+## M8MS6 — Run Harness on its own [P4.1]
+
+Keep the portable model policy, token count, install check, prompt definition, summary wording and workflow definitions in `spine._shared`. Harness vendors those files verbatim so its wheel can run independently. Both the paired build and Harness CI compare the copies. [SD-178]
