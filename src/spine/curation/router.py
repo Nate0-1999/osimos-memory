@@ -100,7 +100,7 @@ async def agent_prompts(request: Request, principal_id: str):
 
 @router.put("/v1/agent-prompts/{prompt_id}")
 async def update_agent_prompt(
-    prompt_id: str, body: PromptEdit, request: Request, principal_id: str
+    prompt_id: str, body: PromptEdit, request: Request, principal_id: str, if_absent: bool = False
 ):
     if principal_id != request.app.state.settings.owner_principal_id:
         raise HTTPException(403, "Only the Palace owner can configure agent prompts.")
@@ -109,7 +109,7 @@ async def update_agent_prompt(
     prompt = MEMORY_PROMPTS[prompt_id]
     async with request.app.state.session_factory.begin() as session:
         try:
-            await save_prompt(session, principal_id, prompt, body)
+            await save_prompt(session, principal_id, prompt, body, if_absent=if_absent)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return prompt.describe(await read_prompts(session, principal_id))

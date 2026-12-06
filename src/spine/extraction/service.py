@@ -7,6 +7,7 @@ import os
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4, uuid5
+from weakref import WeakValueDictionary
 
 from pydantic import ValidationError
 from sqlalchemy import select, text
@@ -40,6 +41,7 @@ class ConversationExtractor:
     def __init__(self, sessions, memory, queue, provider, settings):
         self.sessions, self.memory, self.queue = sessions, memory, queue
         self.provider, self.settings = provider, settings
+        self.seed_locks = WeakValueDictionary()
 
     def idle_cutoff(self):
         hours = self.settings.extraction_idle_hours

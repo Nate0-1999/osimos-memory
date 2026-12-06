@@ -1647,3 +1647,7 @@ SD-176–178. Contract 0.1.120 exposes the Memory prompt defaults and owner edit
 ## M8MS6 — Run Harness on its own [P4.1]
 
 Keep the portable model policy, token count, install check, prompt definition, summary wording and workflow definitions in `spine._shared`. Harness vendors those files verbatim so its wheel can run independently. Both the paired build and Harness CI compare the copies. [SD-178]
+
+## M8MS7 — Use the owner's Extractor for explicit memories and documents [P2]
+
+Contract 0.1.121 accepts raw facts and Markdown. The Extractor reads the owner's prompt edits once per job and charges model calls to the supplied thread. A conditional prompt import checks the full edit history, including restores. Prepared facts from older clients keep their original wording and origin.

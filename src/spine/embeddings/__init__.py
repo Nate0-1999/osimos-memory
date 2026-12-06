@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from contextvars import ContextVar
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Protocol
@@ -79,6 +80,9 @@ class EmbeddingReceiptError(EmbeddingProviderError):
     """A provider response could not be committed to the synchronous ledger."""
 
 
+embedding_thread: ContextVar[UUID | None] = ContextVar("embedding_thread", default=None)
+
+
 async def embed_one(
     provider: EmbeddingProvider,
     text: str,
@@ -90,6 +94,8 @@ async def embed_one(
 
     receipt_method = getattr(provider, "embed_with_receipt", None)
     if receipt_context is not None and callable(receipt_method):
+        if receipt_context.thread_id is None and embedding_thread.get() is not None:
+            receipt_context = replace(receipt_context, thread_id=embedding_thread.get())
         vectors = await receipt_method([text], receipt_context)
     else:
         vectors = await provider.embed([text])

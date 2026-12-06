@@ -11,6 +11,9 @@ from spine.extraction.facts import (
     COMPACTION_SUMMARY_PROMPT,
     EXTRACTION_INSTRUCTION,
     FACT_REPAIR,
+    REMEMBER_DRAFT_INSTRUCTION,
+    REMEMBER_SPLIT_INSTRUCTION,
+    SEED_SPLIT_INSTRUCTION,
     VERDICT_INSTRUCTION,
 )
 from spine.ids import mint_ulid
@@ -20,6 +23,81 @@ from spine.prompt import Prompt
 MEMORY_PROMPTS = {
     prompt.id: prompt
     for prompt in (
+        Prompt(
+            "remember.draft",
+            "/remember",
+            "Draft a label",
+            REMEMBER_DRAFT_INSTRUCTION,
+            locked=(
+                "Identify whether it contains multiple distinct durable facts; "
+                "set multiple_facts true only for independent facts, never merely because the text "
+                "is long. ",
+            ),
+            start="Identify whether",
+            stop="Keywords must",
+        ),
+        Prompt(
+            "remember.divide",
+            "/remember",
+            "Divide a memory",
+            REMEMBER_SPLIT_INSTRUCTION,
+            stop="Give each candidate",
+            context=(
+                "Memory divider · Label limit: {label_max}\nBody limit: "
+                "{memory_max_tokens}\nSource length: {tokens}\nMemory source:\n{source}"
+            ),
+        ),
+        Prompt(
+            "remember.keywords",
+            "/remember",
+            "Repair keywords",
+            (
+                "Memory:\n{body}\n\nThe last keywords {keywords} broke the rule; give 2-5 distinct "
+                "nonblank lowercase keywords."
+            ),
+            start="broke the rule",
+            stop="2-5 distinct",
+        ),
+        Prompt(
+            "remember.retry",
+            "/remember",
+            "Retry the divider",
+            (
+                "Your draft did not finish or returned no candidates. Re-read the source. "
+                "Each body "
+                "must fit {body_limit} cl100k_base tokens and each label {label_limit} "
+                "characters.\n"
+                "Memory source:\n{body}"
+            ),
+            stop="Each body must",
+        ),
+        Prompt(
+            "remember.repair",
+            "/remember",
+            "Repair a fact",
+            FACT_REPAIR,
+            start="First check",
+            stop="Return the memories",
+            context=(
+                "Also used by Document seeding. The failed rule and original candidate "
+                "accompany this wording."
+            ),
+        ),
+        Prompt(
+            "seed.split",
+            "Document seeding",
+            "Split a document",
+            SEED_SPLIT_INSTRUCTION,
+            stop="Every child must",
+        ),
+        Prompt(
+            "seed.verdict",
+            "Document seeding",
+            "Is this seed fact new?",
+            VERDICT_INSTRUCTION,
+            start="First check",
+            stop="All target IDs",
+        ),
         Prompt(
             "extract.facts",
             "Extractor",
@@ -224,7 +302,19 @@ def use_prompt_words(edits):
         _current.reset(token)
 
 
-async def save_prompt(session, principal, prompt, edit):
+async def save_prompt(session, principal, prompt, edit, *, if_absent=False):
+    params = {"principal": principal, "id": prompt.id}
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:principal), hashtext(:id))"), params
+    )
+    if if_absent and await session.scalar(
+        text("""
+        SELECT EXISTS(SELECT 1 FROM agent_prompt_edit
+                      WHERE principal_id=:principal AND prompt_id=:id)
+    """),
+        params,
+    ):
+        return
     prompt.validate(edit.text)
     await session.execute(
         text("""

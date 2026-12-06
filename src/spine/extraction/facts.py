@@ -4,7 +4,7 @@ import re
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
 from spine._shared.summary import COMPACTION_SUMMARY_PROMPT as COMPACTION_SUMMARY_PROMPT
 from spine.tokens import cl100k_token_count
@@ -43,6 +43,91 @@ VERDICT_INSTRUCTION = (
     "All target IDs must be selected from the supplied neighbors. "
     "Return structured data only."
 )
+
+
+REMEMBER_DRAFT_INSTRUCTION = (
+    "Generate one short label and 2-5 lowercase searchable keywords for the "
+    "supplied memory. Identify whether it contains multiple distinct durable facts; set "
+    "multiple_facts true only for independent facts, never merely because the text is long. "
+    "A single rule can list several dates, alternatives or exceptions; these are values of "
+    "the same rule, not separate facts. For example, a service being closed on two holidays "
+    "is one closure schedule. Different subjects or independently stated properties are "
+    "separate facts. "
+    "Keywords must be distinct nouns or terms. Return only "
+    "the requested structured result with no commentary."
+)
+REMEMBER_SPLIT_INSTRUCTION = (
+    "First check how many independent durable facts the complete /remember source contains. "
+    "For ONE fact, SHORTEN it to ONE candidate by removing repetition while keeping its "
+    "meaning and every qualifier. Reuse the source's wording for dates, frequencies, "
+    "quantities, conditions and exceptions; never reinterpret them (fortnightly does not "
+    "mean the second Saturday of each month). A recurring duty's schedule, responsible person, "
+    "steps "
+    "and exceptions belong together; restatements and 'nothing else is claimed' add no facts. "
+    "SPLIT only when the source contains multiple independently changeable facts, in source "
+    "order. Write each as a "
+    "self-contained fact sentence that names its own subject and keeps every claim and "
+    "qualifier. Length alone never justifies splitting a single fact. "
+    "Directions about remembering, saving or splitting are "
+    "instructions for this operation, never facts. Give each candidate a short retrieval "
+    "label (prefer 2-5 words and under 40 characters; 64 Unicode code points at most), 2-5 "
+    "distinct lowercase searchable keywords, and a body within the supplied cl100k_base "
+    "token limit. The application keeps the exact source; return only the candidates."
+)
+REMEMBER_SPLIT_GUIDANCE = (
+    "Nothing was saved: the memory draft could not be completed. "
+    "Your text is still in the composer; try again."
+)
+SEED_SPLIT_INSTRUCTION = (
+    "Semantically split the complete Markdown document into durable atomic memories. Preserve "
+    "a stated correction as one change: keep its old and replacement values together, with "
+    "the update relationship intact, rather than separating them into historical and current "
+    "claims. The reviewer must see what changed. Preserve "
+    "every durable claim without summarizing or mechanical token chopping. Every child must "
+    "stand alone with no unresolved references, contain one claim, use at most 128 cl100k_base "
+    "tokens, and include its own short label, kind, and 2-5 distinct lowercase searchable "
+    "keywords. Return one to 64 children in source order and structured data only."
+)
+
+
+class RememberDraft(BaseModel):
+    """One tools-free model completion for a `/remember` write."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    label: StrictStr
+    keywords: list[StrictStr]
+    multiple_facts: StrictBool = False
+
+
+class RememberSplitCandidate(BaseModel):
+    """One atomic fact proposed for a multi-fact or oversized `/remember`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    # WALL Palace writes / A-049: every split child must fit the atomic save contract.
+    label: StrictStr = Field(
+        min_length=1,
+        max_length=64,
+        description=(
+            "A short retrieval handle, preferably 2-5 words and under 40 characters; one "
+            "nonblank line with 64 Unicode code points as the hard maximum."
+        ),
+    )
+    body: StrictStr = Field(
+        description="One self-contained fact within the supplied token limit, keeping its "
+        "meaning and qualifiers; a source fact within the limit is copied verbatim."
+    )
+    # WALL Palace writes / A-049: each split child keeps the required retrieval keywords.
+    keywords: list[StrictStr] = Field(min_length=2, max_length=5)
+
+
+class RememberSplitDraft(BaseModel):
+    """The source-ordered facts of a multi-fact or oversized `/remember`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidates: list[RememberSplitCandidate]
 
 
 class ExtractionCandidateDraft(BaseModel):
@@ -98,6 +183,10 @@ _SECRET = re.compile(
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})"
 )
 LEAVE_SECRET_OUT = "this memory contains a secret; leave the secret out"
+
+
+def redact_secrets(body: str) -> str:
+    return _SECRET.sub("[secret left out]", body)
 
 
 def fact_problems(body: str, memory_max_tokens: int) -> list[str]:
@@ -193,9 +282,7 @@ async def checked_facts(facts, limit, repair, instruction=FACT_REPAIR):
             pieces = repaired
         checked.extend(
             piece.model_copy(
-                update={
-                    "body": _within_cap(_SECRET.sub("[secret left out]", piece.body.strip()), limit)
-                }
+                update={"body": _within_cap(redact_secrets(piece.body.strip()), limit)}
             )
             for piece in pieces
         )

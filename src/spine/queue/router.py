@@ -4,6 +4,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
 
+from spine.curation.provider import MemoryModelError
+from spine.embeddings import EmbeddingProviderError
 from spine.memory.service import MemoryValidationError
 from spine.problems import ProblemJSONResponse, problem_openapi, problem_response
 from spine.queue.contracts import (
@@ -18,6 +20,7 @@ from spine.queue.contracts import (
     SeedRequest,
     SeedResponse,
 )
+from spine.queue.seed import RetriedSeedResponse, SeedDocument, seed_document
 from spine.queue.service import QueueConflictError, QueueNotFoundError, QueueValidationError
 
 router = APIRouter(tags=["approval-queue"])
@@ -43,12 +46,20 @@ async def extract(
 
 @router.post(
     "/v1/seeds",
-    response_model=SeedResponse,
+    response_model=RetriedSeedResponse | SeedResponse,
     responses=ERRORS | {409: problem_openapi("Seed batch conflict")},
 )
-async def ingest_seed(body: SeedRequest, request: Request) -> SeedResponse | ProblemJSONResponse:
+async def ingest_seed(
+    body: SeedDocument | SeedRequest, request: Request
+) -> SeedResponse | ProblemJSONResponse:
     try:
+        if isinstance(body, SeedDocument):
+            return await seed_document(request.app.state.extractor, body)
         return await request.app.state.queue_service.ingest_seed(body)
+    except (MemoryModelError, EmbeddingProviderError) as exc:
+        return _problem(request, 503, str(exc))
+    except ValueError as exc:
+        return _problem(request, 422, str(exc))
     except QueueConflictError as exc:
         return _problem(request, 409, str(exc))
     except (QueueValidationError, MemoryValidationError) as exc:
@@ -56,10 +67,14 @@ async def ingest_seed(body: SeedRequest, request: Request) -> SeedResponse | Pro
 
 
 @router.post(
-    "/v1/approval-queue/{item_uid}/feedback", response_model=dict[str, str], responses=ERRORS,
+    "/v1/approval-queue/{item_uid}/feedback",
+    response_model=dict[str, str],
+    responses=ERRORS,
 )
 async def feedback(
-    item_uid: str, body: QueueFeedbackRequest, request: Request,
+    item_uid: str,
+    body: QueueFeedbackRequest,
+    request: Request,
 ) -> dict[str, str] | ProblemJSONResponse:
     try:
         return await request.app.state.queue_service.feedback(item_uid, body)
@@ -118,7 +133,9 @@ async def decide_batch(
 def _problem(request: Request, status: int, detail: str) -> ProblemJSONResponse:
     return problem_response(
         status=status,
-        title={404: "Not Found", 409: "Conflict"}.get(status, "Unprocessable Content"),
+        title={404: "Not Found", 409: "Conflict", 503: "Service Unavailable"}.get(
+            status, "Unprocessable Content"
+        ),
         detail=detail,
         instance=request.url.path,
         endpoint=f"{request.method} {request.url.path}",
