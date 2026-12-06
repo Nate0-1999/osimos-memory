@@ -7,10 +7,13 @@
     {
       "repo": "spine",
       "base": "2b12a5e27e429f65a79b2c26dfc75b98cfabcbed",
-      "head": "2b12a5e27e429f65a79b2c26dfc75b98cfabcbed"
+      "head": "20f7feb06e71b4ef0bc140b63e9ca7e8ad88390f"
     }
   ],
-  "unmapped": {},
+  "unmapped": {
+    "spine/verification/m8fc/SHA256SUMS": "M8FC packet evidence only, landed with the product: its captures, their hashes and that repository's own coverage report; no feature behavior.",
+    "spine/verification/m8fc/ledger-report.json": "M8FC packet evidence only, landed with the product: its captures, their hashes and that repository's own coverage report; no feature behavior."
+  },
   "unmapped_instruction": "add a row or declare no feature impact (give a reason for each path)",
   "rows": {},
   "not_run": {
