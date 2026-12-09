@@ -7,13 +7,13 @@
     {
       "repo": "spine",
       "base": "9fae6b1adef6b8ed202df4c3f861a45a81f54663",
-      "head": "be8d87e2b0130d2e8fcc9272bd4fee7d08a43847"
+      "head": "66945b6fe86b3cfbf07b0f9a00934e3731362a01"
     }
   ],
   "unmapped": {
-    "spine/verification/m8tk/verification.txt": "Evidence for the M8TK provider replay and package verification.",
     "spine/verification/m8tk/SHA256SUMS": "Handoff coverage and evidence checksums.",
-    "spine/verification/m8tk/ledger-report.json": "Handoff coverage and evidence checksums."
+    "spine/verification/m8tk/ledger-report.json": "Handoff coverage and evidence checksums.",
+    "spine/verification/m8tk/verification.txt": "Evidence for the M8TK provider replay and package verification."
   },
   "unmapped_instruction": "add a row or declare no feature impact (give a reason for each path)",
   "rows": {},
