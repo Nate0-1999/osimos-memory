@@ -1651,3 +1651,7 @@ Keep the portable model policy, token count, install check, prompt definition, s
 ## M8MS7 — Use the owner's Extractor for explicit memories and documents [P2]
 
 Contract 0.1.121 accepts raw facts and Markdown. The Extractor reads the owner's prompt edits once per job and charges model calls to the supplied thread. A conditional prompt import checks the full edit history, including restores. Prepared facts from older clients keep their original wording and origin.
+
+## M8SR — Keep the human flag with the request result [P4.2]
+
+Contract 0.1.122 saves the piece and attempt limits in the workflow definition. Finishing a request writes its verdict and request.needs_person in one transaction. Repeating the finish must agree on both fields. An older result with no flag reads as false for replay.
