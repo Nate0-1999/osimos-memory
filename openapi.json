@@ -2014,6 +2014,11 @@
             "title": "Machine Id",
             "type": "string"
           },
+          "needs_person": {
+            "default": false,
+            "title": "Needs Person",
+            "type": "boolean"
+          },
           "principal_id": {
             "title": "Principal Id",
             "type": "string"
@@ -8261,6 +8266,18 @@
             "minLength": 1,
             "title": "Folder",
             "type": "string"
+          },
+          "max_attempts": {
+            "default": 2,
+            "exclusiveMinimum": 0.0,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_pieces": {
+            "default": 12,
+            "exclusiveMinimum": 0.0,
+            "title": "Max Pieces",
+            "type": "integer"
           },
           "memory_scope": {
             "default": "workspace",

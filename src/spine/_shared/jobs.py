@@ -7,6 +7,9 @@ from typing import Literal
 from croniter import croniter
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+DEFAULT_MAX_PIECES = 12
+DEFAULT_MAX_ATTEMPTS = 2
+
 
 class BundleTool(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -37,6 +40,8 @@ class WorkflowDefinition(BaseModel):
     budget_usd: Decimal = Field(gt=0)
     exit_condition: str = Field(min_length=1)
     request_timeout_seconds: int | None = Field(default=None, gt=0, exclude_if=lambda v: v is None)
+    max_pieces: int = Field(default=DEFAULT_MAX_PIECES, gt=0)
+    max_attempts: int = Field(default=DEFAULT_MAX_ATTEMPTS, gt=0)
     cron: str | None = None
     trigger: Literal["file", "queue", "palace"] | None = None
     trigger_path: str | None = None

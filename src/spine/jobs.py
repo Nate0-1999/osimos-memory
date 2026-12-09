@@ -57,6 +57,7 @@ class FinishJob(BaseModel):
     machine_id: str
     state: Literal["completed", "failed", "cancelled", "interrupted"]
     verdict: str
+    needs_person: bool = False
 
 
 class JobService:
@@ -273,6 +274,7 @@ class JobService:
         params = {
             "s": body.state,
             "v": body.verdict,
+            "needs_person": body.needs_person,
             "id": run_id,
             "p": body.principal_id,
             "m": body.machine_id,
@@ -282,9 +284,12 @@ class JobService:
                 (
                     await session.execute(
                         text("""
-                UPDATE workflow_run r SET state=:s, verdict=:v, finished_at=now()
+                UPDATE workflow_run r SET state=:s, verdict=:v, finished_at=now(),
+                    request=r.request ||
+                        jsonb_build_object('needs_person', CAST(:needs_person AS boolean))
                 FROM workflow_job j WHERE r.job_id=j.job_id AND r.run_id=:id
                   AND j.principal_id=:p AND j.machine_id=:m AND r.state='running'
+                  AND (r.request IS NOT NULL OR NOT :needs_person)
                 RETURNING r.*
             """),
                         params,
@@ -302,6 +307,7 @@ class JobService:
                     SELECT r.* FROM workflow_run r JOIN workflow_job j USING (job_id)
                     WHERE r.run_id=:id AND j.principal_id=:p AND j.machine_id=:m
                       AND r.state=:s AND r.verdict=:v
+                      AND coalesce(CAST(r.request->>'needs_person' AS boolean), false)=:needs_person
                 """),
                             params,
                         )

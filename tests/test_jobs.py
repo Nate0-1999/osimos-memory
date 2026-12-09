@@ -159,3 +159,54 @@ async def test_request_replay_preserves_input_deadline_and_saved_revision(memory
     assert (
         await memory_client.post(path + "/runs", json={**replay, "request_text": "changed"})
     ).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_partial_request_answer_survives_acknowledgement_retry(memory_client):
+    """A-069 / SD-155: a lost acknowledgement preserves the partial answer and its human flag."""
+    owner = {"principal_id": "verification", "machine_id": "local"}
+    job = f"/v1/jobs/{mint_ulid()}"
+    definition = {
+        "name": "Letters",
+        "prompt": "Sort letters",
+        "folder": "/tmp",
+        "model_policy": "elbow",
+        "budget_usd": "0.12",
+        "exit_condition": "done",
+        "memory_scope": "none",
+        "request_timeout_seconds": 90,
+        "max_pieces": 4,
+        "max_attempts": 3,
+    }
+    saved = await memory_client.put(
+        job, json={**owner, "definition": definition, "expected_revision": 0}
+    )
+    assert saved.status_code == 200
+    run_id = mint_ulid()
+    run = await memory_client.post(
+        job + "/runs",
+        json={
+            **owner,
+            "run_id": run_id,
+            "thread_id": str(uuid4()),
+            "trigger_key": str(uuid4()),
+            "request_text": "Classify these letters",
+            "expected_revision": 1,
+            "manual": True,
+        },
+    )
+    assert run.json()["definition"]["max_attempts"] == 3
+    assert run.json()["definition"]["max_pieces"] == 4
+    answer = {
+        **owner,
+        "state": "failed",
+        "verdict": "A: sorted\nB: missing date",
+        "needs_person": True,
+    }
+    path = f"/v1/job-runs/{run_id}/finish"
+    first = (await memory_client.post(path, json=answer)).json()
+    assert first["request"]["needs_person"] and first["verdict"] == answer["verdict"]
+    assert (await memory_client.post(path, json=answer)).json() == first
+    assert (
+        await memory_client.post(path, json={**answer, "needs_person": False})
+    ).status_code == 409

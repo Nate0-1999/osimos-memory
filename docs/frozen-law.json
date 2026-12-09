@@ -261,8 +261,9 @@
     "F256",
     "F257",
     "F258",
-    "F259"
+    "F259",
+    "F262"
   ],
   "repository": "spine",
-  "garden_commit": "eb1b3edd64f6dafdf71be31ec8dff3a87707e2c2"
+  "garden_commit": "d7340bcf97fc6a568d8327d9baf7df18eaad5e35"
 }
