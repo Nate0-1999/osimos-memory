@@ -7,7 +7,7 @@
     {
       "repo": "spine",
       "base": "e3728c0735d324063af1a951931972bf1071cfd6",
-      "head": "b524787239d97d8b079e4dfd2d80a418f03268c8"
+      "head": "47052c9e5b9b7bcd2276987261ba473c451501c1"
     }
   ],
   "unmapped": {
@@ -15,7 +15,10 @@
     "spine/api_contract_fingerprints.json": "Records the Jobs wire contract used by FL-182.",
     "spine/openapi.json": "Generated wire contract for the Swarm limits and saved result used by FL-182.",
     "spine/src/spine/_shared/jobs.py": "Request saves, workflow limits or run results are covered by FL-182.",
-    "spine/tests/test_jobs.py": "Test or expected prompt fixture for FL-182 and the existing spend wall."
+    "spine/tests/test_jobs.py": "Test or expected prompt fixture for FL-182 and the existing spend wall.",
+    "spine/verification/m8sr/FL-182.png": "M8SR packet evidence only, landed with the product: its captures, their hashes and that repository's own coverage report; no feature behavior.",
+    "spine/verification/m8sr/SHA256SUMS": "M8SR packet evidence only, landed with the product: its captures, their hashes and that repository's own coverage report; no feature behavior.",
+    "spine/verification/m8sr/ledger-report.json": "M8SR packet evidence only, landed with the product: its captures, their hashes and that repository's own coverage report; no feature behavior."
   },
   "unmapped_instruction": "add a row or declare no feature impact (give a reason for each path)",
   "rows": {
