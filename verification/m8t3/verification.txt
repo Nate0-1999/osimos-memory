@@ -1,0 +1,5 @@
+M8T3 paired wheel verification. No Memory implementation change.
+Full Memory suite on isolated PostgreSQL and a fresh scratch home
+586 passed, 2 skipped in 79.72s (0:01:19)
+Ruff lint, 399 test motivations and product rules passed.
+An additional Ruff 0.15.22 format check listed 17 pre-existing files in the unchanged source and test trees.
