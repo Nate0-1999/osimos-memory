@@ -1,0 +1,6 @@
+M8PM paired verification · Memory e3728c0
+Memory implementation and API unchanged. Fresh-home suite using disposable pgvector Postgres
+586 passed, 2 skipped in 114.22s
+osimos-memory installed-wheel smoke passed
+aecde930e5098d8116fe4acdae8498c3980cf55daf04041b87895541716005ff  osimos_memory-0.1.998-py3-none-any.whl
+Paired walk: the installed Memory service created the pinned fact used by the second chat turn.
