@@ -1,0 +1,79 @@
+Original journal, base
+[('01M9CS3Z132KEDB07FC3BRTAMB', None), ('01M9CSGP6HDY46KS2VB0DMV1XZ', None)]
+In-context panel cards: ['Testing Osimos', "Dog's name Biscuit", 'Favorite coffee']
+
+Original journal, repaired
+[('01M9CS3Z132KEDB07FC3BRTAMB', []), ('01M9CSGP6HDY46KS2VB0DMV1XZ', [{'memory_id': '177ca12c-841e-4db2-a743-f171a8aeaf16', 'label': 'Testing Osimos', 'body': 'I am testing Osimos on a rainy Tuesday.', 'score': 0.4366687536239624}, {'memory_id': '51fff1c4-9179-4699-8e72-b1fc59965f4c', 'label': 'Favorite coffee', 'body': 'My favorite coffee is oat cortado.', 'score': 0.5679128766059875}, {'memory_id': 'b3054e06-5438-46ea-8fd8-229f0781b61e', 'label': "Dog's name Biscuit", 'body': "My dog's name is Biscuit.", 'score': 0.6064916849136353}])]
+In-context panel cards: ['Testing Osimos', "Dog's name Biscuit", 'Favorite coffee']
+
+Profiler regression before
+== [{**card, "score": 0.8}]
+E       AssertionError: assert None == [{'memory_id': 'm', 'label': 'Coffee', 'body': 'Light roast.', 'score': 0.8}]
+E        +  where None = <function test_profiler_replays_each_turns_delivered_memories.<locals>.memories at 0x109a7b100>('second')
+
+tests/test_visualization.py:880: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visualization.py::test_profiler_replays_each_turns_delivered_memories
+1 failed, 25 deselected in 1.24s
+
+Profiler regression after
+..........................                                               [100%]
+26 passed in 3.08s
+
+Two-observation browser regression, before
+Memory trace
+1.9K / 2M
+Token breakdown
+System	918
+History	0
+Memory	66
+Tools	932
+
+Provider total 0.1% · lanes estimated · Compaction at 80.0% of the main conversation
+
+Send a prompt to see the memories considered for it.
+FAIL: Total of 2 threads was absent.
+
+Two-observation browser regression, after
+Memory trace
+Total of 2 threads
+1.9K / 2M
+Token breakdown
+System	918
+History	0
+Memory	66
+Tools	932
+
+Provider total 0.1% · lanes estimated · Compaction at 80.0% of the main conversation
+
+Send a prompt to see the memories considered for it.
+
+Full suites
+1 failed, 2534 passed, 4 skipped, 9 deselected, 8 warnings in 171.48s (0:02:51)
+9 passed, 2539 deselected in 6.26s
+1 failed, 2001 passed, 537 skipped, 9 deselected, 8 warnings in 168.24s (0:02:48)
+9 skipped, 2539 deselected in 4.82s
+586 passed, 2 skipped in 114.22s (0:01:54)
+
+macOS failure
+packed-refs.lock': Operation not permitted
+
+Harness rules
+All checks passed!
+186 files already formatted
+Guard citations: PASS
+Product rules: PASS
+test motivation check passed: 1262 tests, 0 grandfathered
+
+Web lint, build, units and rendered canon
+ESLint exited 0, TypeScript and Vite exited 0.
+ℹ tests 231
+ℹ pass 231
+ℹ fail 0
+UI canon PASS: packaged heartbeat, fixture curtain, sweep v2, live controls, human numbers, Stage, and SYM13 recipe
+
+Workspace rules
+freeze: PASS
+adrs: PASS
+seeds: PASS
+precedents: PASS
