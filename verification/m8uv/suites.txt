@@ -1,3 +1,25 @@
+Gate-native full suites before correction (Harness head 37667bf3)
+harness
+1 failed, 2538 passed, 4 skipped, 9 deselected, 8 warnings in 157.53s (0:02:37)
+standalone
+1 failed, 2005 passed, 546 skipped, 8 warnings in 158.17s (0:02:38)
+memory
+586 passed, 2 skipped in 75.49s (0:01:15)
+Both Harness failures: gate-accepted test_worktree_worker_creates_a_folder_and_commits_without_touching_parent.
+Correction: three touched test files, with Memory and standalone
+52 passed in 7.36s
+42 passed, 10 skipped in 7.43s
+Correction checks
+All checks passed!
+186 files already formatted
+Guard citations: PASS
+Product rules: PASS
+test motivation check passed: 1262 tests, 0 grandfathered
+All checks passed!
+1 file already formatted
+Product rules: PASS
+test motivation check passed: 399 tests, 0 grandfathered
+Earlier managed runner
 base-pair
 40 failed, 2494 passed, 4 skipped, 9 deselected, 4 warnings in 179.10s (0:02:59)
 pairL
