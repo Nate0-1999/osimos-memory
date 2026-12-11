@@ -1,0 +1,73 @@
+Gate-native full suites before correction (Harness head 37667bf3)
+harness
+1 failed, 2538 passed, 4 skipped, 9 deselected, 8 warnings in 157.53s (0:02:37)
+standalone
+1 failed, 2005 passed, 546 skipped, 8 warnings in 158.17s (0:02:38)
+memory
+586 passed, 2 skipped in 75.49s (0:01:15)
+Both Harness failures: gate-accepted test_worktree_worker_creates_a_folder_and_commits_without_touching_parent.
+Final unpinned correction: three touched test files, with Memory and standalone
+52 passed in 8.00s
+42 passed, 10 skipped in 7.42s
+Final checks
+All checks passed!
+186 files already formatted
+Guard citations: PASS
+Product rules: PASS
+test motivation check passed: 1262 tests, 0 grandfathered
+All checks passed!
+1 file already formatted
+Product rules: PASS
+test motivation check passed: 399 tests, 0 grandfathered
+Earlier managed runner
+base-pair
+40 failed, 2494 passed, 4 skipped, 9 deselected, 4 warnings in 179.10s (0:02:59)
+pairL
+40 failed, 2499 passed, 4 skipped, 9 deselected, 4 warnings in 203.56s (0:03:23)
+contracts
+9 passed in 7.83s
+bareL
+40 failed, 1966 passed, 546 skipped, 4 warnings in 196.27s (0:03:16)
+memL
+586 passed, 2 skipped in 87.28s (0:01:27)
+Same failing node IDs in base paired, final paired, and final standalone
+tests/golden/test_workspace_tool_outputs.py::test_seven_coding_tool_outputs_are_explicit
+tests/test_conductor.py::test_three_child_headless_run_recovers_cancels_and_accepts_distillates_only
+tests/test_conductor.py::test_uncertain_irreversible_boundary_cannot_pretend_cancellation_is_terminal
+tests/test_conductor.py::test_two_failed_retries_flag_without_a_fourth_attempt
+tests/test_conductor.py::test_marked_search_explodes_three_attempts_smoke_prunes_then_narrows[completed]
+tests/test_conductor.py::test_marked_search_explodes_three_attempts_smoke_prunes_then_narrows[failed]
+tests/test_conductor.py::test_search_dual_brakes_stop_live_smoke_workers
+tests/test_job_runtime.py::test_workflow_receives_typed_events_and_finishes_exit_check[None]
+tests/test_job_runtime.py::test_workflow_receives_typed_events_and_finishes_exit_check[retry]
+tests/test_job_runtime.py::test_workflow_receives_typed_events_and_finishes_exit_check[restart]
+tests/test_jobs_shell.py::test_background_shell_survives_other_calls_and_stops
+tests/test_judge_panel.py::test_three_fresh_chartered_judges_unanimously_release_exactly_one_attempt[selections0-a]
+tests/test_judge_panel.py::test_three_fresh_chartered_judges_unanimously_release_exactly_one_attempt[selections1-b]
+tests/test_judge_panel.py::test_three_fresh_chartered_judges_unanimously_release_exactly_one_attempt[selections2-a]
+tests/test_judge_panel.py::test_two_of_three_never_passes_and_dissent_mints_scoped_feedback_with_lineage
+tests/test_judge_panel.py::test_a_judge_that_returns_nothing_is_a_failed_verdict_with_its_reason
+tests/test_pydantic_harness_toolset.py::test_unavailable_folder_answers_the_agent[bash-missing]
+tests/test_pydantic_harness_toolset.py::test_unavailable_folder_answers_the_agent[bash-file]
+tests/test_pydantic_harness_toolset.py::test_unavailable_folder_answers_the_agent[bash-unreadable]
+tests/test_pydantic_harness_toolset.py::test_shell_is_one_shot_os_fenced_and_remote_state_walled
+tests/test_pydantic_harness_toolset.py::test_shell_scratch_leaves_the_repo_and_a_fenced_agent_stays_inside
+tests/test_pydantic_harness_toolset.py::test_git_on_the_enclosing_repository_works_from_a_subfolder
+tests/test_pydantic_harness_toolset.py::test_worktree_worker_creates_a_folder_and_commits_without_touching_parent
+tests/test_pydantic_harness_toolset.py::test_a_fresh_clone_shell_keeps_tool_caches_in_scratch_and_names_the_download_step
+tests/test_pydantic_harness_toolset.py::test_an_allowed_crossing_opens_only_its_own_wall
+tests/test_pydantic_harness_toolset.py::test_a_cancelled_turn_stops_its_foreground_command
+tests/test_pydantic_harness_toolset.py::test_repository_commands_find_the_project_environment_from_a_subfolder
+tests/test_pydantic_harness_toolset.py::test_commands_the_agent_starts_inherit_the_apps_home
+tests/test_pydantic_harness_toolset.py::test_a_commit_message_keeps_its_dollar_signs
+tests/test_pydantic_harness_toolset.py::test_a_chained_git_commit_works_and_the_context_states_the_repository
+tests/test_pydantic_harness_toolset.py::test_a_command_written_from_the_root_names_where_its_path_is
+tests/test_shell_fence.py::test_shell_fence_rules[location]
+tests/test_shell_fence.py::test_shell_fence_rules[remote]
+tests/test_shell_fence.py::test_shell_fence_rules[unix-remote]
+tests/test_shell_fence.py::test_shell_never_reads_the_owners_keys_or_sign_ins
+tests/test_shell_fence.py::test_shell_keeps_keys_under_other_names_and_says_why
+tests/test_supervisor.py::test_live_process_cannot_be_death_certified
+tests/test_supervisor.py::test_killed_worker_recovers_from_checkpoint_without_replay
+tests/test_supervisor.py::test_recovery_refuses_the_dead_location
+tests/test_supervisor_journal_reads.py::test_a_heartbeat_reads_only_what_was_appended
