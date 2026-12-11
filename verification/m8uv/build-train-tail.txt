@@ -1,6 +1,6 @@
 osimos-harness installed-wheel smoke passed
 uv tool installed-wheel smoke passed
-0b2bd824e658cc01f2beac09a20cbeb0feade5d663bac184b4919a121c91671e  harness/dist/osimos_harness-0.1.997-py3-none-any.whl
-2f55e73be969f75b5a69d920ffbeb5fdf35b5e357ba5ba1a4330cff63e3b1d11  harness/dist/osimos_harness-0.1.997.tar.gz
-83a42a6616764c2d81dfd726f5ee8214ee73eb95fb8846174771df1e2dcf9d44  spine/dist/osimos_memory-0.1.997-py3-none-any.whl
-265586bd54f1ed83b520d6a46148f56efec9a3eebf25903185b9e89bab9db33e  spine/dist/osimos_memory-0.1.997.tar.gz
+d5cd45120dc27d28f24f1e88c2231dafc6262a5564bfabae870338e1c465127a  harness/dist/osimos_harness-0.1.999-py3-none-any.whl
+98a96c3b67d1443b33cc6d7eac0e4687cc63c3abdc7a07c1cd723f9e61502fe8  harness/dist/osimos_harness-0.1.999.tar.gz
+baa1957496b5d47c8c9cc45e918fd2d0687dd270ff477ad071cc8e1542546da5  spine/dist/osimos_memory-0.1.999-py3-none-any.whl
+759ef711ec72d24c37d2d268e1ebf8a3a43cb2d4f62045dc8dc0c711c73f7d9a  spine/dist/osimos_memory-0.1.999.tar.gz

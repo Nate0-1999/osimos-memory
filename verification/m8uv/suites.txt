@@ -6,10 +6,10 @@ standalone
 memory
 586 passed, 2 skipped in 75.49s (0:01:15)
 Both Harness failures: gate-accepted test_worktree_worker_creates_a_folder_and_commits_without_touching_parent.
-Correction: three touched test files, with Memory and standalone
-52 passed in 7.36s
-42 passed, 10 skipped in 7.43s
-Correction checks
+Final unpinned correction: three touched test files, with Memory and standalone
+52 passed in 8.00s
+42 passed, 10 skipped in 7.42s
+Final checks
 All checks passed!
 186 files already formatted
 Guard citations: PASS
